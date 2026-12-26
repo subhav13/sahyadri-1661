@@ -6,7 +6,15 @@
 
 The front rank commits to close combat while the next rank spreads away from the more crowded flank. Each soldier counts active allies ahead of him only after sensing the player. When the screen thins, the reserve moves forward. The regression case removes a screening soldier and checks that the reserve advances on the next decision cycle. A different case checks a guard moving to screen a captain.
 
-The in-engine control checks cover starting from the title, pause, focus, a successful shove through a shield, four-metre roll, strike, sweep, reset and returning from the automated run. Character heights, outfits and faces vary across ranks. Individual heads still share three painted sources. The automated player may spot attackers behind the camera.
+The 19 in-engine checks cover loading the cast, starting from the title, pause, focus, a successful shove through a shield, four-metre roll, strike, sweep, movement, timed guard, a counter that earns a surrender, reset and returning from the automated run. The extracted Linux build with no controls pressed had 46 health left after 360 inputs. The 1,800-input pilot finished with 19 health, 15 parries and 36 surrenders. The Windows executable and DLL were checked for x86-64 headers and archive integrity only. Character heights, outfits and faces vary across ranks. Individual heads still share three painted sources. The automated player may spot attackers behind the camera.
+
+### Reproducing the footage
+
+[Watch the fight](images/FirstLight.mp4) · [Read the run data](godot-run.json)
+
+The recording covers four parries and 25 surrenders. At about seven seconds the officer parries, then the captain yields and his section follows. The close exchanges also show the limits of the current animation. Equipment can intersect, cloth motion is approximate and faces repeat. The repository MP4 is a smaller encode of the original capture. The video hash in the run data refers to the full-quality download.
+
+The [playable revision](https://github.com/subhav13/sahyadri-1661/tree/96831f8cb73938ce86f2b929bf2740f847f824c7) includes the same simulation, scene and assets used in the recording. The video starts directly in Watch the fight mode. The frame capture ran at a fixed 20 frames per game second on the Godot 4.7.2 compatibility renderer with software OpenGL. Wall-clock rendering was substantially slower. The ten seconds are continuous, with the in-game sound samples mixed offline from control-step events, as described in [the recording instructions](../Godot/README.md#capture). The title screenshot is an actual game viewport. Its source run and the Linux release build produced identical title frames.
 
 ## Play the opening exchange
 

@@ -21,6 +21,14 @@ func press(key):
     event.pressed = true
     game._input(event)
 
+func held(key, is_down: bool):
+    var input := InputEventKey.new()
+    input.keycode = key
+    input.physical_keycode = key
+    input.pressed = is_down
+    Input.parse_input_event(input)
+    Input.flush_buffered_events()
+
 func ticks(n: int):
     for i in n:
         game._physics_process(1./60.)
@@ -61,6 +69,24 @@ func test():
     press(KEY_F)
     ticks(1)
     check(game.state[19]==4,"manual sweep")
+    press(KEY_ENTER)
+    held(KEY_W,true)
+    ticks(12)
+    held(KEY_W,false)
+    check(game.state[16]>.75 and game.state[16]<.83,"W advances the officer")
+    for i in 150:
+        if game.state[10]>=0 and game.state[11]<=6: break
+        ticks(1)
+    held(KEY_K,true)
+    ticks(7)
+    held(KEY_K,false)
+    check(game.state[4]==1 and game.state[1]==100,"guard key parries the first attack")
+    press(KEY_J)
+    ticks(25)
+    check(game.state[5]>0,"manual counter secures the first surrender")
+    press(KEY_M)
+    ticks(8)
+    check(game.opening and game.state[3]==0,"return to menu")
     press(KEY_F8)
     var signature := []
     for i in 600:

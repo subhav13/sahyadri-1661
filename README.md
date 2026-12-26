@@ -4,7 +4,7 @@ An original third-person battle in a forest pass at dawn. Close the western exit
 
 ![Godot title screen rendered in the game](docs/images/Godot-title.png)
 
-**[Play or build the Godot version](Godot/README.md)** · [Blender Cycles character study](Blender/Dawn.png) · [See the playable WebGL opening](docs/images/DawnWeb.jpg) and [the low preset in combat](docs/images/HoldWeb.jpg). The Unreal build still needs an editor run.
+**[Watch the 10-second Godot fight](docs/images/FirstLight.mp4)** · [Play or build](Godot/README.md) · [Blender Cycles character study](Blender/Dawn.png) · [See the playable WebGL opening](docs/images/DawnWeb.jpg) and [the low preset in combat](docs/images/HoldWeb.jpg). The Unreal build still needs an editor run.
 
 **[Pass at Dawn](docs/DAWN.md)** · [Game design](docs/DESIGN.md) · [Replay and testing](docs/REVIEW.md) · [UE setup](Unreal/README.md) · [Credits](game/CREDITS.md)
 
