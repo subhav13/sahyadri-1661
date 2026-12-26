@@ -17,6 +17,7 @@ import { Hero } from "./hero";
 import { Input } from "./input";
 import { think } from "./enemy";
 export class Battle {
+  coordinatePairs = false;
   h = new Hero();
   units: Body[] = [];
   input = new Input();

@@ -28,6 +28,45 @@ export function clearShot(g: Battle, b: Body, aim: number) {
   return true;
 }
 
+// In the score encounter, a second attacker arriving behind a committed
+// sword takes the open shoulder. Compare both routes, including the banks.
+// Only idle infantry can change course. A raised blade never retargets.
+function coverPartner(g: Battle, b: Body, a: number) {
+  let occupied = false;
+  const fx = -sin(a),
+    fz = -cos(a);
+  const leftX = g.h.x + fx * 1.4 - fz * 2.65,
+    rightX = g.h.x + fx * 1.4 + fz * 2.65;
+  let left = Math.max(0, Math.abs(leftX) - 9) * 3,
+    right = Math.max(0, Math.abs(rightX) - 9) * 3;
+  for (const o of g.units) {
+    if (o === b || o.hp <= 0 || o.dist > 5.6 || o.state === "tumble") continue;
+    const x = o.x - g.h.x,
+      z = o.z - g.h.z;
+    const up = x * fx + z * fz,
+      across = x * fz - z * fx;
+    if (
+      up > 0 &&
+      up < b.dist &&
+      abs(across) < 0.95 &&
+      o.kind < 2 &&
+      (o.state === "wind" || o.state === "close")
+    )
+      occupied = true;
+    if (up < -0.25 || abs(across) < 0.12) continue;
+    const penalty = 1 / (0.42 + (up - 1.4) ** 2 + (abs(across) - 2.65) ** 2);
+    if (across < 0) left += penalty;
+    else right += penalty;
+  }
+  if (!occupied) return false;
+  const side =
+    abs(right - left) < 0.05 ? (b.id % 2 ? 1 : -1) : right < left ? 1 : -1;
+  b.intent = "support";
+  b.goalX = clamp(side > 0 ? rightX : leftX, -10, 10);
+  b.goalZ = g.h.z + fz * 1.4 - side * fx * 2.65;
+  return true;
+}
+
 // Roles are chosen on staggered decision frames. Locomotion and the
 // interruption window still run every simulation tick.
 export function plan(g: Battle, b: Body, a: number) {
@@ -101,6 +140,7 @@ export function plan(g: Battle, b: Body, a: number) {
     b.radius = 2.84;
     return;
   }
+  if (g.coordinatePairs && d < 6.2 && d > 2 && coverPartner(g, b, a)) return;
   if (d < 7.5) {
     let occupied = 0;
     for (const o of g.units) {
@@ -144,7 +184,10 @@ export function steer(b: Body, a: number, dt: number) {
   let side = closing ? 0 : b.side;
   let x = sin(a) * speed + cos(a) * side,
     z = cos(a) * speed - sin(a) * side;
-  if (!closing && (b.intent === "screen" || b.intent === "scatter")) {
+  if (
+    !closing &&
+    (b.intent === "screen" || b.intent === "scatter" || b.intent === "support")
+  ) {
     const flight = b.intent === "scatter";
     x = b.goalX - (flight ? 0 : b.x);
     z = b.goalZ - (flight ? 0 : b.z);
@@ -157,7 +200,7 @@ export function steer(b: Body, a: number, dt: number) {
   b.dx += (x - b.dx) * blend;
   b.dz += (z - b.dz) * blend;
   b.speed = hypot(b.dx, b.dz);
-  b.walk += b.speed * dt * 3.52;
+  b.walk += b.speed * dt * 2.4;
   b.x += b.dx * dt;
   b.z += b.dz * dt;
   const direction =

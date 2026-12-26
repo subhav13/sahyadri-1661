@@ -39,6 +39,7 @@ export class Game extends Battle {
   }
   start(mode = "story", skip = false) {
     this.mode = mode;
+    this.coordinatePairs = mode === "hold";
     this.paused = false;
     this.status = "play";
     this.score =

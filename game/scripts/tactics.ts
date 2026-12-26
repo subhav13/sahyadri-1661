@@ -112,3 +112,30 @@ const advance = (g: Battle, n: number) => {
 console.log(
   "Shot lane, formation, volley reaction, storm retreat, flank, focus, riposte, morale and pressure checks passed",
 );
+
+{
+  const g = new Battle();
+  g.coordinatePairs = true;
+  const point = g.spawn(0, 1.75),
+    wing = g.spawn(0, 4),
+    obstacle = g.spawn(-2.6, 1.4);
+  point.dist = 1.75;
+  point.pose("wind", 0.4);
+  wing.dist = 4;
+  wing.pose("idle", 0);
+  obstacle.dist = 3;
+  plan(g, wing, Math.PI);
+  assert.equal(wing.intent, "support");
+  assert(wing.goalX > 2, "Cover the open right shoulder");
+  obstacle.x = 2.6;
+  plan(g, wing, Math.PI);
+  assert(wing.goalX < -2, "Switch if the route is blocked");
+  point.hp = 0;
+  plan(g, wing, Math.PI);
+  assert.notEqual(
+    wing.intent,
+    "support",
+    "Release the lane when the attacker falls",
+  );
+  console.log("Attack pairing, lane selection and release passed");
+}
