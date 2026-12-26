@@ -5,6 +5,8 @@ import json
 import ast
 import urllib.parse
 import wave
+import random
+import runpy
 
 root = Path(__file__).resolve().parent
 data = root / 'Import'
@@ -13,6 +15,20 @@ project = json.loads((root / 'Sahyadri.uproject').read_text())
 assert project['Modules'][0]['Name'] == 'Sahyadri'
 assert len(meta['clips']) == 18 and meta['clips'][11] == 'fall'
 ast.parse((root / 'Content/Python/build_pass.py').read_text(encoding='utf-8'))
+cast = runpy.run_path(str(root / 'Content/Python/pass_cast.py'))
+layout = runpy.run_path(str(root / 'Content/Python/pass_layout.py'))
+ranks = list(layout['column'](random.Random(1661)))
+looks = list(cast['costumes'](ranks))
+assert len(looks) == len(ranks) == 112 and looks == list(cast['costumes'](ranks))
+faces, outfits = [], set()
+for i, ((role, _, _), (shift, dye, hair, scale)) in enumerate(zip(ranks, looks)):
+    face = cast['SOURCE'][role] + shift
+    assert 0 <= face < 3 and (not i % 7 or faces[-1] != face) and (i < 7 or faces[i - 7] != face)
+    assert min(scale) >= .96 and max(scale) <= 1.04 and 0 <= dye < 6 and 0 <= hair < 6
+    faces.append(face)
+    outfits.add((face, dye, hair))
+assert len(outfits) >= 80 and max(faces.count(i) for i in range(3)) < 50
+print('Face assignments', [faces.count(i) for i in range(3)], 'face, dye and hair combinations', len(outfits))
 for name in ('Ravine', 'Tread', 'Swing', 'Ward', 'Steel'):
     with wave.open(str(data / 'Audio' / (name + '.wav')), 'rb') as sound:
         assert sound.getparams()[:3] == (2 if name == 'Ravine' else 1, 2, 48000), name

@@ -10,6 +10,7 @@ import unreal as ue
 
 src = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())) / 'Import'
 spec = json.loads((src / 'manifest.json').read_text())
+cast = runpy.run_path(str(src.parent / 'Content/Python/pass_cast.py'))
 root = '/Game/Pass'
 level = root + '/FirstLight'
 assets = ue.EditorAssetLibrary
@@ -145,7 +146,11 @@ def material(name, base=None, metal=0, rough=.76, detail=None):
         output(normal, prop.MP_NORMAL)
     else:
         if base:
-            colour = node(ue.MaterialExpressionConstant3Vector, -640, -740, constant=ue.LinearColor(*base, 1)), ''
+            if key(name) in cast['DYES']:
+                colour = node(ue.MaterialExpressionVectorParameter, -750, -640,
+                              parameter_name=ue.Name('Dye'), default_value=ue.LinearColor(*base, 1)), ''
+            else:
+                colour = node(ue.MaterialExpressionConstant3Vector, -640, -740, constant=ue.LinearColor(*base, 1)), ''
             if detail:
                 # Retain each dye. Modulate its brightness with the red channel
                 # of the measured weave, leather grain or oxidised metal.
@@ -158,7 +163,19 @@ def material(name, base=None, metal=0, rough=.76, detail=None):
                 wire((mask, ''), product, 'B')
                 colour = product, ''
         else:
-            colour = sample(name.removeprefix('Tear') + '_D', -740)
+            coords = uv
+            if key(name) in cast['FACES']:
+                # The wet eyelid strip uses exactly the same atlas shift.
+                shift = node(ue.MaterialExpressionScalarParameter, -2500, -490,
+                             parameter_name=ue.Name('FaceU'), default_value=0.)
+                axis = node(ue.MaterialExpressionConstant2Vector, -2500, -680, r=1., g=0.)
+                offset = node(ue.MaterialExpressionMultiply, -2230, -500)
+                wire((axis, ''), offset, 'A')
+                wire((shift, ''), offset, 'B')
+                coords = node(ue.MaterialExpressionAdd, -1770, -470)
+                wire((uv, ''), coords, 'A')
+                wire((offset, ''), coords, 'B')
+            colour = sample(name.removeprefix('Tear') + '_D', -740, coords=coords)
         output(colour, prop.MP_BASE_COLOR)
         if skin or foliage:
             output(scale(colour, .42 if foliage else .28, -300, -540), prop.MP_SUBSURFACE_COLOR)
@@ -182,6 +199,30 @@ def material(name, base=None, metal=0, rough=.76, detail=None):
         mel.set_material_usage(m, ue.MaterialUsage.MATUSAGE_NANITE)
     mel.recompile_material(m)
     return m
+
+
+def wardrobe(surfaces):
+    folder = root + '/Wardrobe'
+    variants = {}
+    for slot in sorted(cast['FACES'] | cast['DYES'].keys()):
+        face = slot in cast['FACES']
+        options = range(-2, 3) if face else range(len(cast['DYES'][slot]))
+        for index in options:
+            label = f'MI_{slot}_{index + 2 if face else index}'
+            path = folder + '/' + label
+            instance = assets.load_asset(path) if assets.does_asset_exist(path) else tools.create_asset(
+                label, folder, ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
+            mel.set_material_instance_parent(instance, surfaces[slot])
+            if face:
+                ok = mel.set_material_instance_scalar_parameter_value(instance, ue.Name('FaceU'), index / 3.)
+            else:
+                dye = ue.LinearColor(*cast['DYES'][slot][index], 1.)
+                ok = mel.set_material_instance_vector_parameter_value(instance, ue.Name('Dye'), dye)
+            if not ok:
+                raise RuntimeError('Could not set material parameter for ' + label)
+            mel.update_material_instance(instance)
+            variants[slot, index] = instance
+    return variants
 
 
 def spawn(cls, xyz, yaw=0, pitch=0):
@@ -225,8 +266,9 @@ def build():
         if name.endswith('Face'):
             surfaces[key(name)] = material(name, None, metal, rough)
             continue
-        detail = 'Metal' if metal > .5 else 'Hide' if 'hide' in name else None if name in ('Skin','Hair') else 'Cotton'
+        detail = 'Metal' if metal > .5 else 'Hide' if 'hide' in name else None if name == 'Skin' or name.startswith('Hair') else 'Cotton'
         surfaces[key(name)] = material(name, rgb, metal, rough, detail)
+    variants = wardrobe(surfaces)
     scans = {}
     for n in ('Cliff', 'Stone', 'Trunk', 'Grass', 'Fern'):
         scans[n] = ingest(n + '.fbx', n, ue.StaticMesh, 'scan'), material(n, detail=n)
@@ -249,16 +291,24 @@ def build():
         raise RuntimeError("Failed to save imported assets")
     if not levels.new_level(level):
         raise RuntimeError('Cannot create ' + level)
-    def unit(name, pos, yaw, squad=0):
+    def unit(name, pos, yaw, squad=0, look=None):
         mesh, track = models[name]
         a = spawn(ue.SkeletalMeshActor, ground(*pos), yaw)
         c = a.get_component_by_class(ue.SkeletalMeshComponent)
         c.set_mobility(ue.ComponentMobility.MOVABLE)
         c.set_skeletal_mesh_asset(mesh)
         c.set_collision_enabled(ue.CollisionEnabled.NO_COLLISION)
+        if look:
+            face, dye, hair, scale = look
+            a.set_actor_scale3d(V(*scale))
         configure(a, tags=[ue.Name(name), ue.Name(track.get_path_name()), ue.Name(str(squad))])
         for i, slot in enumerate(c.get_material_slot_names()):
-            surface = surfaces.get(key(slot))
+            tag = key(slot)
+            surface = surfaces.get(tag)
+            if look and tag in cast['FACES']:
+                surface = variants[tag, face]
+            elif look and tag in cast['DYES']:
+                surface = variants[tag, hair if tag.startswith('hair') else dye]
             if surface:
                 c.set_material(i, surface)
             else:
@@ -266,8 +316,9 @@ def build():
     unit('Officer', (0, 0, 1), 0)
     spawn(ue.PlayerStart, (-365, 0, 138))
     column = runpy.run_path(str(src.parent / 'Content/Python/pass_layout.py'))['column']
-    for role, position, squad in column(rng):
-        unit(role, position, 180, squad)
+    formation = list(column(rng))
+    for (role, position, squad), look in zip(formation, cast['costumes'](formation), strict=True):
+        unit(role, position, 180, squad, look)
     terrain = landscape(floor, (0,0,0), 0, (1,1,1), trail)
     configure(terrain, tags=[ue.Name('PassFloor')])
     def patch(label, x, y, z, s, yaw=None):

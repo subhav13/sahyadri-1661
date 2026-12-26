@@ -32,7 +32,15 @@ These frames came from the built WebGL game running on software WebGL with frame
 
 The opening shield approaches down the middle. Two scouts arrive on staggered lines. A long guard invites a flank. A shove costs stamina and opens a guard for 156 ticks. Raising the shield within 11 ticks of a frontal hit staggers the attacker for 90 ticks. A dodge can clear a committed cut. A successful counter resolves once. Downing the captain prompts only his own section to kneel, with the delay increasing by distance.
 
-The simulation steps at 60 Hz. Soldiers reconsider goals at 10 Hz. Neighbour separation uses a one-metre grid. Sight uses distance and angle on the open lane. Nearby attacks can reveal a position. Search memory expires. The arena has no obstacle-aware pathfinding. Further work includes contact alignment, animation transitions, varied faces within each role and performance at crowd scale.
+The simulation steps at 60 Hz. Soldiers reconsider goals at 10 Hz. Neighbour separation uses a one-metre grid. Sight uses distance and angle on the open lane. Nearby attacks can reveal a position. Search memory expires. The arena has no obstacle-aware pathfinding. Further work includes contact alignment, animation transitions, more facial geometry and performance at crowd scale.
+
+### Before the first UE run
+
+These results come from the simulation, Blender imports and the recording tools. The published Godot clip predates these UE changes.
+
+* [Cast assignments](../Unreal/Content/Python/pass_cast.py) give the 112 opponents 95 combinations of three painted faces, six costume palettes and six hair colours. Direct neighbours along and across the formation use different faces. Each body varies up to 4% in width and 3% in height. Reach and collision stay fixed. Reimporting the three soldier FBXs checked 32,328 UV corners across the faces and wet eyelid strips. Each fits inside the selected third of the atlas.
+* The [camera test](../tools/pilot_test.cpp) found potential obstructions at 271 of 900 sampled positions with fixed elevation and 19 with the assisted orbit. These are simplified geometric checks on the 30-second input path. Inspect camera movement, weapon clipping and the true silhouettes in Unreal.
+* The same pilot triggered 239 footfalls, 34 movement and weapon swishes, 51 impacts and 36 metal contacts. The [mixer](../tools/pass_audio.py) produced 1,440,000 stereo sample frames for the full 30 seconds. The encoder test uses separate temporary fixtures. Actual engine playback and synchronization with the viewport remain unverified.
 
 ### Preparing a native run
 

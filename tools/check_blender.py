@@ -3,8 +3,10 @@
 import bpy
 from pathlib import Path
 import json
+import runpy
 
 root = Path(__file__).resolve().parents[1]
+cast = runpy.run_path(str(root / 'Unreal/Content/Python/pass_cast.py'))
 names = ["Officer", "Guard", "Captain", "Scout"]
 clips = json.loads((root / "Unreal/Import/manifest.json").read_text())["clips"]
 for variant in ["Rig", "Cast", "Dawn"]:
@@ -39,6 +41,16 @@ for name in names:
     assert 1.7 < mesh.dimensions.z < 2.5 and mesh.data.uv_layers.active
     tags = [m.name for m in mesh.data.materials]
     assert any(m.startswith("Tear") for m in tags), tags
+    if name in cast['SOURCE']:
+        for label in ('ColumnFace', 'TearColumnFace'):
+            index = tags.index(label)
+            uv = mesh.data.uv_layers.active.data
+            values = [uv[j].uv.x - cast['SOURCE'][name] / 3. for poly in mesh.data.polygons
+                      if poly.material_index == index for j in poly.loop_indices]
+            # Guard band at each border so the face and wet eye strip can
+            # both move to any of the three cells without crossing an edge.
+            assert .01 < min(values) <= max(values) < 1/3 - .01, (name, label)
+            print(name, label, len(values), 'UV corners safe for all three atlas columns')
     assert all(mesh.vertex_groups.get(k) for k in ["Lid_L", "Lid_R", "Jaw", "Boot_L", "Boot_R"])
 
     def height(frame):
@@ -58,7 +70,6 @@ for name in names:
     print("Reimport", name, len(arm.data.bones), "bones", list(frames), "frames")
 
 # Sample the exported trail at non-grid points throughout the fight.
-import runpy
 from mathutils import Vector
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

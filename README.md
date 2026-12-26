@@ -50,7 +50,7 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/ch
 
 Use Windows, Unreal Engine 5.5, Visual Studio 2022 with Game development with C++, a Windows SDK and a DX12 SM6 GPU. Follow [Unreal/README.md](Unreal/README.md). The first step is to build **SahyadriEditor**. The map is generated inside the editor from **Unreal/Content/Python/build_pass.py**. Opening the project initially shows Entry. The target native map is **/Game/Pass/FirstLight**. The repository does not include the engine, a prebuilt executable or a prebuilt .umap.
 
-In Unreal, press Q to shove, F to sweep and T to focus. Press P to pause or Enter to restart. On Linux or macOS with a C++20 compiler, run `tools/test_pass.sh` to exercise the same encounter logic without the Unreal renderer. See [the validation notes](docs/DAWN.md) for what these tests cover.
+In Unreal, press Q to shove, F to sweep, T to focus and C to toggle camera assist. Press P to pause or Enter to restart. On Linux or macOS with a C++20 compiler, run `tools/test_pass.sh` to exercise the same encounter logic without the Unreal renderer. See [the validation notes](docs/DAWN.md) for what these tests cover.
 
 ## Contributing and rights
 
