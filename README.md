@@ -2,9 +2,9 @@
 
 An original third-person battle in a forest pass at dawn. Close the western exit, break three standards and force the column to surrender. Inspired by the Battle of Umberkhind. The player is a fictional Maratha officer.
 
-![Officer and shield bearer in the Dawn Blender study](Blender/Dawn.png)
+![Godot title screen rendered in the game](docs/images/Godot-title.png)
 
-*Blender Cycles character study at frame 10.* [See the playable WebGL opening](docs/images/DawnWeb.jpg) and [the low preset in combat](docs/images/HoldWeb.jpg). The Unreal build still needs an editor run.
+**[Play or build the Godot version](Godot/README.md)** · [Blender Cycles character study](Blender/Dawn.png) · [See the playable WebGL opening](docs/images/DawnWeb.jpg) and [the low preset in combat](docs/images/HoldWeb.jpg). The Unreal build still needs an editor run.
 
 **[Pass at Dawn](docs/DAWN.md)** · [Game design](docs/DESIGN.md) · [Replay and testing](docs/REVIEW.md) · [UE setup](Unreal/README.md) · [Credits](game/CREDITS.md)
 
@@ -12,6 +12,7 @@ An original third-person battle in a forest pass at dawn. Close the western exit
 
 | Path | Status |
 |---|---|
+| [Godot](Godot) | Standalone native game. A 90-second fight with 112 opponents, shield counters, captain morale, a live demo and original sound effects. |
 | [Unreal](Unreal) | UE 5.5 C++ survival prototype. Includes project, native source, editor Python level builder, four skeletal FBXs, six environment FBXs, trees, textures and animation metadata. Needs compilation and editor testing. |
 | [game](game) | Complete, playable TypeScript/WebGL campaign and score mode. Its combat, rules, UI and replay are the references for the native version. |
 | [Blender](Blender) | Open [Dawn.blend](Blender/Dawn.blend) for the revised cast. The older Rig and Cast scenes remain as editable sources and comparisons. |

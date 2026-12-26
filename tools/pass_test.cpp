@@ -104,6 +104,16 @@ static void tactics()
     f.hero = {12, 0};
     advance(f, 6);
     assert(f.soldiers[0].intent == Intent::Search && f.soldiers[0].goal.x < .1f);
+    Fight ranks;
+    for (int i = 0; i < 6; ++i)
+        ranks.add({2.5f, (i - 2.5f) * .71f}, Role::Scout, 0);
+    ranks.add({6.1f, 0}, Role::Guard, 1);
+    advance(ranks, 12);
+    assert(ranks.soldiers[6].intent == Intent::Reserve);
+    assert(ranks.soldiers[6].goal.x > 3.4f);
+    ranks.soldiers[1].hp = 0;
+    advance(ranks, 6);
+    assert(ranks.soldiers[6].intent == Intent::Approach);
     Fight section;
     section.add({1.67f, 0}, Role::Captain, 0);
     section.add({3, 2}, Role::Guard, 0);

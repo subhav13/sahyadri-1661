@@ -46,3 +46,7 @@ Three.js is distributed under MIT. Its notice accompanies the build. The mountai
 ## Pass at Dawn
 
 The four facial surfaces derive from the project's existing OfficerFace and ColumnFace artwork. [MediaPipe Face Mesh](https://github.com/google-ai-edge/mediapipe) 0.10.21 supplied offline landmark estimates. SciPy Delaunay triangulation generated the connectivity. The repository contains the measurements, custom mesh construction and authored rig changes. No model weights are bundled and the game makes no inference calls. The backdrop in the close-up Blender scene is a crop of the project's own dawn.webp from the earlier landscape render.
+
+## Godot build
+
+The game uses [Godot Engine](https://godotengine.org/license/) and [godot-cpp](https://github.com/godotengine/godot-cpp), both MIT licensed. The [Cinzel typeface](https://github.com/NDISCOVER/Cinzel) is distributed with its [SIL Open Font License](../Godot/game/type/OFL.txt). The five original forest and combat effects in Godot/game/sound were generated for this project with OpenAI Sound and trimmed and levelled for the encounter. No songs or samples from commercial games are included.

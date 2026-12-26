@@ -31,10 +31,10 @@ for f,digest in checks.items():
     target=root/f
     require(target.is_file() and sha(target)==digest,f'Missing or changed asset: {f}')
 print(f'Hashed {len(checks)} source assets.',flush=True)
-for folder in ['tools','game/scripts','game/art','Unreal/Content/Python']:
+for folder in ['tools','Godot','game/scripts','game/art','Unreal/Content/Python']:
     for file in (root/folder).glob('*.py'):
         ast.parse(file.read_text(encoding='utf-8'),filename=str(file))
-for page in [root/'README.md',root/'DEVIN.md',*list((root/'docs').glob('*.md'))]:
+for page in [root/'README.md',root/'DEVIN.md',root/'Godot/README.md',*list((root/'docs').glob('*.md'))]:
     for link in re.findall(r'\]\(([^)]+)\)',page.read_text(encoding='utf-8')):
         if not link.startswith(('https://','http://','#')):
             require((page.parent/link.split('#')[0]).exists(),f'Broken link: {link}')

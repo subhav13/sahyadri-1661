@@ -1,5 +1,13 @@
 # Pass at Dawn
 
+## The Godot encounter
+
+[Run the Godot game](../Godot/README.md) to play the current survival encounter. The Linux x86-64 export ran through 1,800 automated input steps in the same C++ simulation as Unreal. The game also has a Windows cross-build. Windows runtime behaviour still needs verification. The Godot renderer in the test environment used Mesa llvmpipe, a CPU rasterizer.
+
+The front rank commits to close combat while the next rank spreads away from the more crowded flank. Each soldier counts active allies ahead of him only after sensing the player. When the screen thins, the reserve moves forward. The regression case removes a screening soldier and checks that the reserve advances on the next decision cycle. A different case checks a guard moving to screen a captain.
+
+The in-engine control checks cover starting from the title, pause, focus, a successful shove through a shield, four-metre roll, strike, sweep, reset and returning from the automated run. Character heights, outfits and faces vary across ranks. Individual heads still share three painted sources. The automated player may spot attackers behind the camera.
+
 ## Play the opening exchange
 
 In the browser build, choose **Begin campaign** for the new close-up, or **Hold the pass** for the changing attack lanes. Press Q to break the first shield and left-click to strike. Watch the soldier behind the first attacker. He can turn to cover the less crowded side while his partner winds up. The score encounter checks both shoulders and the pass edges. The campaign retains the original replay rules.
@@ -39,9 +47,9 @@ Open [Dawn.blend](../Blender/Dawn.blend) at frame 10 for this setup. The foregro
 | `python3 tools/verify.py` | Asset digests, source references, FBX and replay structure checked. |
 | `tools/test_pass.sh` | Timing boundaries, dodge distance, direction lock, focus, shove limit, interrupted attacks, search, screening, flanking and local surrender passed. |
 | `tools/test_pass.sh -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie` | Same cases passed on Linux with GCC 14.2. |
-| 30-second input test | At the generated starting positions, the portable pilot finished with 37 health, 15 parries and 94 surrenders on GCC 14.2. This is a simulation test. |
+| 30-second input test | At the generated starting positions, the portable pilot finished with 19 health, 15 parries and 36 surrenders on GCC 14.2. This is a simulation test. |
 | 140-soldier stress case | 5,400 simulation ticks. Three simultaneous windups at peak. Health is replenished to exercise the entire clock. |
-| 112-soldier input-only pilot | A regular formation with the opening shield and two scouts. All 112 surrendered in 4,207 simulation ticks with 162 parries. The pilot sees all telegraphs and has ideal timing. This is a logic test. |
+| 112-soldier input-only pilot | A regular formation with the opening shield and two scouts. All 112 surrendered in 3,661 simulation ticks with 115 parries. The pilot sees all telegraphs and has ideal timing. This is a logic test. |
 | `blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/check_blender.py` | Three scenes opened. Four reimported FBXs had 21 joints and 432 samples. Head height through the walk ranged from 1.471 to 1.505 m. |
 | `npm test`, `npm run replay` and `npm run offline` in game/ | Ten campaign seeds cleared, tactical checks passed, the campaign reproduced 6,612 ticks, and the standalone bundle built. |
 | Chromium with SwiftShader | Both preset captures completed without console errors. Score mode accepted Q and opened the pause menu. |

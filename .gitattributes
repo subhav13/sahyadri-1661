@@ -8,3 +8,8 @@
 *.jpg binary
 *.uasset binary
 *.umap binary
+
+*.wav binary
+*.ogg binary
+*.ttf binary
+*.mp4 binary

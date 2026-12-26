@@ -34,6 +34,7 @@ enum class Intent
     Approach,
     Screen,
     Flank,
+    Reserve,
     Brace,
     Wind,
     Recover,

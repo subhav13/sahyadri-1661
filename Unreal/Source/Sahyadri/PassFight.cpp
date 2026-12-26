@@ -37,7 +37,7 @@ static Vec limit(Vec v, float speed)
 bool Soldier::shielding() const
 {
     return role == Role::Guard && !broken && hp > 0 &&
-           (intent == Intent::Brace || intent == Intent::Screen || intent == Intent::Approach);
+           (intent == Intent::Brace || intent == Intent::Screen || intent == Intent::Reserve || intent == Intent::Approach);
 }
 void Soldier::state(Intent next, int ticks)
 {
@@ -350,6 +350,37 @@ void Fight::react(int id)
         outward = facing(float(id));
     const float side = s.pos.y > hero.y + .3f ? 1.f : s.pos.y < hero.y - .3f ? -1.f : id % 2 ? 1.f : -1.f;
     const float front = outward.dot(facing(yaw));
+    // Keep a second rank behind the melee. Count nearby allies between this
+    // soldier and the last visible target. A fallen screen opens a lane, and
+    // close contact always overrides formation. Captains can lead a push.
+    if (dist > 2.45f)
+    {
+        int ahead = 0, left = 0, right = 0;
+        const Vec flank = outward.right();
+        for (int j = 0; j < size; ++j)
+        {
+            const auto &ally = soldiers[j];
+            if (j == id || !ally.hp || ally.standingDown)
+                continue;
+            const Vec gap = ally.pos - s.seen;
+            if (gap.dot(outward) < -.5f || gap.dot(gap) >= dist * dist)
+                continue;
+            ++ahead;
+            if (gap.dot(flank) < 0.f)
+                ++left;
+            else
+                ++right;
+        }
+        const int slots = s.role == Role::Captain ? 8 : 6;
+        if (ahead >= slots)
+        {
+            const float depth = 3.65f + .135f * std::min(ahead - slots, 68);
+            const float shift = std::clamp(float(left - right) * .18f, -1.3f, 1.3f);
+            s.intent = Intent::Reserve;
+            s.goal = bounds(s.seen + outward * depth + flank * shift);
+            return;
+        }
+    }
     if (s.role == Role::Scout && dist < 6.3f && front > .42f && guardTicks > 18)
     {
         s.intent = Intent::Flank;
