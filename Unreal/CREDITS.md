@@ -49,3 +49,4 @@ Original project contributions by Devin for Sahyadri, distributed under the repo
 
 * The pennant, matchlock silhouette and broken cart in Import are procedural geometry from tools/props.py. These are dramatic props.
 * The twelve mono PCM cues in Import/Audio are original oscillator and filtered-noise layers from tools/foley.py. They contain no recordings or sampled music.
+* Blender/FirstLight.blend and the revised Officer, Guard, Scout and Captain FBXs retain the credited source cast and animation library. The added facial geometry, hair, rig controls and facial keys are original contributions from tools/cast.py.
