@@ -334,9 +334,17 @@ export class Batch {
   mat4 old=bone(j,int(motion.x));
   b=old*motion.y+b*(1.-motion.y);
  }
+ if(materialId==9.){
+  float blink=max(0.,1.-abs(mod(seconds+meta.y*29.,3.67)-1.61)*11.);
+  local.y-=blink*part.z*.009;
+ }
  if(part.w==2.){
   float r=motion.z;
   local.xz=mat2(cos(r),sin(r),-sin(r),cos(r))*local.xz;
+ }
+ // The folded collar should clear the jaw when turning towards the pass.
+ if(part.w==1. && local.y>.4 && (materialId==5. || materialId==8.)){
+  local.y-=.048*smoothstep(.4,.6,local.y)*smoothstep(-.055,.1,-local.z);
  }
  if(part.w==1.&&local.y<-.03){
   float hem=smoothstep(.03,.42,-local.y);
@@ -365,7 +373,7 @@ export class Batch {
  if(part.w==1.&&local.y<0.)local.z+=.057*cos(meta.x*.33+local.x*9.)*local.y;
  P=pos.xyz+rot*(b*vec4(local,1.)).xyz*meta.y;
  N=rot*mat3(b)*normal;
- if(materialId==9.)local=rest;
+ if(materialId==9.)local=vec3(part.xy,rest.z);
  v=part.rgb;
  if(materialId==1.||(abs(part.b-.184)<.01&&part.r<.11)){
  float dye=fract(meta.y*371.);
@@ -390,12 +398,16 @@ ${mist}
  float textile=1.-step(.4,gloss);
  vec3 pigment=v;
  #if LITE == 1
- // Software rasterizers struggle with dependent texture reads. Retain the
- // baked occlusion, face atlases, highlights and the original dye palette.
+ // Keep the lighter shader, including the materials that read in close-up.
+ #if OFFICER == 1
+ vec2 detailUv=local.xy*2.4+local.z*vec2(.83,1.2);
+ float detail=texture2D(metal,detailUv).r;
+ float weave=texture2D(cloth,detailUv).r;
+ if(materialId!=9.)pigment*=mix(.69+weave*.95,.42+detail*1.05,gloss);
+ #endif
  if(materialId==9.){
-    vec2 face=vec2(.5-local.x*(OFFICER==1?3.95:4.14),.592+(local.y-.084)*4.96+.078*clamp((.022-local.y)/.055,0.,1.));
-    face=clamp(face,vec2(.079,.035),vec2(.921,.96));
-    #if OFFICER == 0
+    vec2 face=local.xy;
+   #if OFFICER == 0
     face.x=(face.x+float(FACE))/3.;
     #endif
     pigment=texture2D(faceMap,face).rgb;
@@ -408,6 +420,7 @@ ${mist}
  float spec=pow(max(dot(normalize(view+l),n),0.),24.);
  vec3 col=(ambient+key*(1.8*nl+rim*rim*.27))*pigment;
  col+=gloss*(key*spec+pigment*(rim*rim*.85+.16));
+ if(materialId==9.)col=pigment*(.61+ambient*.61+key*nl*.69)+vec3(.05*spec);
  gl_FragColor=vec4(haze(col*occlusion,P),1.);
  #else
  float age=0.;
@@ -424,10 +437,17 @@ ${mist}
  pigment=mix(pigment,vec3(.105,.054,.026),.66*stain);
  if(materialId==4.) pigment*=.36+creases*7.;
  if(materialId==3.) pigment*=.88+.78*cut;
- if(materialId==2.)pigment*=vec3(1.27,1.05,.82);
+ if(materialId==2.)pigment*=vec3(.81,.68,.58);
+ if(materialId==6.||materialId==5.||materialId==8.||materialId==1.||
+    (materialId==0.&&gloss<.1)){
+    float fibre=texture2D(cloth,uv*3.82).r;
+    float fade=texture2D(metal,uv*1.65).r;
+    float fleck=.53+.39*fade+.48*fibre;
+    pigment*=fleck*vec3(.76,.74,.75);
+    age+=.28*(fibre+.55*fade);
+ }
  if(materialId==9.){
-   vec2 portrait=vec2(.5-local.x*(OFFICER==1?3.95:4.14),.592+(local.y-.084)*4.96+.078*clamp((.022-local.y)/.055,0.,1.));
-   portrait=clamp(portrait,vec2(.079,.035),vec2(.921,.96));
+   vec2 portrait=local.xy;
    #if OFFICER == 0
    portrait.x=(portrait.x+float(FACE))/3.;
    #endif

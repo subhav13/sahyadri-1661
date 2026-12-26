@@ -41,6 +41,21 @@ function joint(
   if (parent < 0) mats[id].copy(temp.matrix);
   else mats[id].multiplyMatrices(mats[parent], temp.matrix);
 }
+// Match the distance clock in Hero. The stance foot travels backwards at
+// ground speed. A cubic return matches its velocity at both ends.
+function stride(p: number, side: number) {
+  const contact = 0.24,
+    phase = (p + side * 0.5 + contact / 2) % 1;
+  const u = Math.max(0, (phase - contact) / (1 - contact));
+  const z = ((phase - contact / 2 - u * u * (3 - 2 * u)) * tau) / 2.4;
+  const lift = 0.075 + 0.183 * sin(pi * u) ** 2 * (1 + 0.28 * sin(tau * u));
+  const down = mats[0].elements[13] - lift;
+  const bend = Math.acos(min(1, Math.hypot(z, down) / 0.85));
+  const leg = 3 + 2 * side;
+  joint(leg, 0, side ? 0.115 : -0.115, 0, 0, bend - Math.atan2(z, down));
+  joint(leg + 1, leg, 0, -0.425, 0, -2 * bend);
+}
+
 function pose(s: string, p: number) {
   const t = p * tau,
     w = s === "walk" ? sin(t) : 0,
@@ -64,12 +79,9 @@ function pose(s: string, p: number) {
     0,
     -1,
     0,
-    0.94 -
-      0.72 * f -
-      0.43 * n -
-      0.48 * sin(roll / 2) +
-      0.045 * k * cos(2 * t) +
-      0.009 * sin(t),
+    k
+      ? 0.858 + 0.017 * cos(2 * t)
+      : 0.94 - 0.72 * f - 0.43 * n - 0.48 * sin(roll / 2) + 0.009 * sin(t),
     0,
     -roll + f * 1.44,
     turn,
@@ -94,31 +106,23 @@ function pose(s: string, p: number) {
     -twist * 0.62 + 0.078 * cos(t),
   );
   for (let side = 0; side < 2; side++) {
-    let r = side ? 1 : -1,
-      i = 3 + side * 2,
-      step = w * r;
+    if (k) {
+      stride(p, side);
+      continue;
+    }
+    const r = side ? 1 : -1,
+      i = 3 + side * 2;
     joint(
       i,
       0,
       0.115 * r,
       0,
       0,
-      0.1 +
-        (1 - k) * 0.19 * r +
-        0.75 * step +
-        n * (side ? 1.5 : 0) +
-        0.34 * sin(roll / 2),
+      0.1 + 0.19 * r + n * (side ? 1.5 : 0) + 0.34 * sin(roll / 2),
       0,
       r * 0.15,
     );
-    joint(
-      i + 1,
-      i,
-      0,
-      -0.425,
-      0,
-      -0.2 - max(0, -cos(t) * r) * k * 1.2 - n * 1.4,
-    );
+    joint(i + 1, i, 0, -0.425, 0, -0.2 - n * 1.4);
   }
   joint(7, 1, -0.213, 0.489, 0, 0.34 + 0.88 * br + w * 0.5, br * -0.4, -0.24);
   joint(8, 7, 0, -0.335, 0, 1 - 0.5 * br);
@@ -143,7 +147,7 @@ function pose(s: string, p: number) {
   );
   joint(10, 9, 0, -0.34, 0, 0.78 - 0.59 * cut - (turn ? 0.7 : 0));
   const frame = motion[s as keyof typeof motion]?.[Math.round(p * 23)];
-  if (frame) {
+  if (frame && !k) {
     const down = new T.Vector3(0, -1, 0);
     function retarget(
       b: number,
@@ -159,18 +163,8 @@ function pose(s: string, p: number) {
         start.set(0, b === 10 ? -0.34 : -0.425, 0).applyMatrix4(mats[parent]);
       mats[b].makeRotationFromQuaternion(rot).setPosition(start);
     }
-    if (s === "walk") {
-      for (let i = 0; i < 4; i++) retarget(3 + i, i % 2 ? 2 + i : 0, i, 0.92);
-      let low = Math.min(
-        ...[4, 6].map(
-          (i) => new T.Vector3(0, -0.425, 0).applyMatrix4(mats[i]).y,
-        ),
-      );
-      for (let m of mats) m.elements[13] += 0.04 - low;
-    } else {
-      retarget(9, 0, 0, 0.42);
-      retarget(10, 9, 1, 0.4);
-    }
+    retarget(9, 0, 0, 0.42);
+    retarget(10, 9, 1, 0.4);
   }
   joint(
     11,

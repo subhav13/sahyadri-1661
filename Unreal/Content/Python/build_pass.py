@@ -101,7 +101,7 @@ def material(name, base=None, metal=0, rough=.76, detail=None):
         rgb = node(ue.MaterialExpressionConstant3Vector, -310, -420, constant=ue.LinearColor(*base, 1))
         mel.connect_material_property(rgb, '', prop.MP_BASE_COLOR)
     else:
-        sample(name + '_D', -490, prop.MP_BASE_COLOR)
+        sample(name.removeprefix('Tear') + '_D', -490, prop.MP_BASE_COLOR)
     if detail:
         sample(detail + '_N', 230, prop.MP_NORMAL)
     if detail and (src / (detail + '_R.jpg')).exists():
@@ -136,8 +136,9 @@ def build():
     assets.make_directory(root)
     models = {}
     for name in ('Officer', 'Guard', 'Scout', 'Captain'):
-        model = ingest(name + '.fbx', name, ue.SkeletalMesh, 'rig')
-        takes = [assets.load_asset(p) for p in assets.list_assets(root + '/' + name)]
+        folder = 'Dawn/' + name
+        model = ingest(name + '.fbx', folder, ue.SkeletalMesh, 'rig')
+        takes = [assets.load_asset(p) for p in assets.list_assets(root + '/' + folder)]
         anim = next((t for t in takes if isinstance(t, ue.AnimSequence)), None)
         if not anim:
             raise RuntimeError('Missing animation for ' + name + '. Check the FBX importer and the Output Log.')
@@ -163,14 +164,14 @@ def build():
     assets.save_directory(root)
     if not levels.new_level(level):
         raise RuntimeError('Cannot create ' + level)
-    def unit(name, pos, yaw):
+    def unit(name, pos, yaw, squad=0):
         mesh, track = models[name]
         a = spawn(ue.SkeletalMeshActor, pos, yaw)
         c = a.get_component_by_class(ue.SkeletalMeshComponent)
         c.set_mobility(ue.ComponentMobility.MOVABLE)
         c.set_skeletal_mesh_asset(mesh)
         c.set_collision_enabled(ue.CollisionEnabled.NO_COLLISION)
-        configure(a, tags=[ue.Name(name), ue.Name(track.get_path_name())])
+        configure(a, tags=[ue.Name(name), ue.Name(track.get_path_name()), ue.Name(str(squad))])
         for i, slot in enumerate(c.get_material_slot_names()):
             surface = surfaces.get(key(slot))
             if surface:
@@ -182,7 +183,14 @@ def build():
     for j in range(16):
         for k in range(7):
             role = 'Captain' if k == 3 and j % 5 == 0 else 'Scout' if (j+k) % 3 == 1 else 'Guard'
-            unit(role, (755+j*171+uniform(-34,34), (k-3)*119+uniform(-22,22), 1), 180)
+            # A shield sets the opening problem. The scouts arrive on different
+            # lines before the column, leaving a gap to reach the captain.
+            entry = {2: (505, -220, 1), 4: (563, 235, 1), 1: (326, 12, 1)}
+            position = (755+j*171+uniform(-34,34), (k-3)*119+uniform(-22,22), 1)
+            if j == 0 and k in entry:
+                role = 'Guard' if k == 1 else 'Scout'
+                position = entry[k]
+            unit(role, position, 180, min(3, (j+2)//5))
     landscape(assets.load_asset('/Engine/BasicShapes/Cube.Cube'), (2050,0,-50), 0, (66,30,1), trail)
     def patch(label, x, y, z, s, yaw=None):
         mesh, surface = scans[label]

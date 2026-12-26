@@ -140,7 +140,11 @@ function render(now: number) {
     impact = max(0, impact - dt * 2.4);
     focus += ((g.focus ? 1 : 0) - focus) * min(1, dt * 6);
   }
-  const lensAngle = 50 + min(5, g.near * 0.22) - focus * 5 - impact * 3;
+  // Open on the eyes, then widen continuously to the gameplay lens.
+  const reveal = clamp((g.elapsed - 0.65) / 4.8, 0, 1);
+  const portrait = intro ? 1 - reveal * reveal * (3 - 2 * reveal) : 0;
+  const lensAngle =
+    50 + min(5, g.near * 0.22) - focus * 5 - impact * 3 - portrait * 20;
   if (Math.abs(cam.fov - lensAngle) > 0.01) {
     cam.fov = lensAngle;
     cam.updateProjectionMatrix();
@@ -173,9 +177,9 @@ function render(now: number) {
   if (intro) {
     const t = clamp(g.elapsed / 5.8, 0, 1);
     const blend = 1 - clamp((g.elapsed - 5.8) / 2.2, 0, 1);
-    const bearing = -2.32 * (1 - t * t * (3 - 2 * t)) - 0.16;
-    const dolly = 1.86 + t * 0.95;
-    const side = 0.38 + 0.32 * t;
+    const bearing = -2.6 * (1 - t * t * (3 - 2 * t)) - 0.16;
+    const dolly = 1.86 + t * 0.95 - 0.27 * portrait;
+    const side = 0.38 + 0.32 * t - 0.16 * portrait;
     cam.position.lerp(
       new T.Vector3(
         sin(bearing) * dolly - side * cos(bearing),
@@ -187,7 +191,7 @@ function render(now: number) {
     aim.lerp(
       new T.Vector3(
         -side * 0.48 * cos(bearing),
-        h.y + 1.36 - 0.22 * t,
+        h.y + 1.36 - 0.22 * t + 0.27 * portrait,
         0.48 * side * sin(bearing),
       ),
       blend,

@@ -21,3 +21,9 @@ The browser already includes its runtime assets. The Blender scripts here are op
 The FBX staging folder is ../Unreal/Import relative to game/. It is a partial export. Use the sibling Unreal directory for the complete project and extra roughness and normal maps. The standalone Blender files are written in game/. Runtime images in public are already converted to WebP. The current menu uses public/ambush.webp. The earlier forest still can be recreated with pass and finish. Convert art/tree0.png and art/tree1.png to corresponding WebPs with transparency.
 
 The web costume format starts with a little-endian uint32 vertex count. Each vertex has three signed 16-bit positions in 1/24576 metre units, three signed 8-bit normal components, RGB bytes, then a joint ID, a packed metallic and roughness byte (high and low nibbles), an ambient occlusion byte and a material ID. A triangle index stream of uint32 values follows. Environment scans use unindexed interleaved float32 position, normal and UV records.
+
+## Current character export
+
+Use the committed Blender/Sahyadri-Rig.blend as input. Run the pose step above, then `blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/dawn.py` from game/. This replaces all four FBXs, the manifest and Blender/Dawn.blend, then renders Blender/Dawn.png. Append `-- --export-only` to skip the render. The render needs a Cycles build with OpenImageDenoise. The published scene used the bpy 4.3.0 Python package. The import tests used Blender 4.3.2.
+
+The committed landmarks.json suffices. To refit changed source portraits, run landmarks.py once in an isolated Python 3.12 environment with mediapipe 0.10.21, scipy and opencv-contrib-python 4.11.0.86. Check the alignment by eye before re-export. Both the web runtime and Blender read the same measurements. Re-run dawn.py last if using the original exporter above.

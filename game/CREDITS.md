@@ -42,3 +42,7 @@ The title art in ambush.webp and the face textures in officer.webp and column.we
 ## Code and sound
 
 Three.js is distributed under MIT. Its notice accompanies the build. The mountain emblem, clothing, weapons, landscape layout, particle textures, remaining poses and Web Audio sound design are original contributions. The head mesh in head.json is an adapted extract from the male base mesh. No complete stock character is distributed.
+
+## Pass at Dawn
+
+The four facial surfaces derive from the project's existing OfficerFace and ColumnFace artwork. [MediaPipe Face Mesh](https://github.com/google-ai-edge/mediapipe) 0.10.21 supplied offline landmark estimates. SciPy Delaunay triangulation generated the connectivity. The repository contains the measurements, custom mesh construction and authored rig changes. No model weights are bundled and the game makes no inference calls. The backdrop in the close-up Blender scene is a crop of the project's own dawn.webp from the earlier landscape render.
