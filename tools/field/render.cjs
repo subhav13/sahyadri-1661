@@ -162,8 +162,15 @@ function drawHud(g,s,opts){
   if(stage===4)goal=mode===1?'The column yields':'Pass held';
   if(stage===5)goal='Regroup and strike again';
   text(g,goal,30,60,'24px Georgia');
-  const status=stage===1?(mode===1?`${time}s   /   ${escapes} of 25 escaped`:`${time}s   /   ${mode===0?flags?'Routed':'Q   Shove shield':'Best '+opts.best}`):
-    stage===2?`${flags} of 3 fallen`:stage===3?`Phase ${phase}`:'';
+  let status='';
+  if(stage===1){
+    status=`${time}s`;
+    if(mode===1)status+=`   /   ${escapes} of 25 escaped`;
+    else if(mode===2)status+=`   /   Best ${opts.best}`;
+    else if(flags)status+='   /   Routed';
+    else if(elapsed<300 && n && s[36]===1 && s[35]>0 && !s[41])status+='   /   Q   Shove shield';
+  }else if(stage===2)status=`${flags} of 3 fallen`;
+  else if(stage===3)status=`Phase ${phase}`;
   text(g,status,W-27,57,'18px Georgia','#d8b26f','right');
   g.fillStyle='#4e382b';g.fillRect(30,H-33,144,5);
   g.fillStyle='#edbb75';g.fillRect(30,H-33,144*hp/100,5);
@@ -191,7 +198,7 @@ function drawHud(g,s,opts){
     const title=opts.paused?'Paused':stage===0?'The pass at first light':goal;
     text(g,title,W/2,302,'43px Georgia','#f9e7ba','center');
     const sub=opts.paused?'P or Escape to resume':stage===0?'Inspired by the Battle of Umberkhind, 1661. Some events are dramatised.':
-       `${Math.floor(clock/60)}s  ·  Chain ${longest}  ·  Parries ${parries}  ·  Hits ${hits}  ·  Allies ${allies}`;
+       `${Math.floor(clock/60)}s  ·  Chain ${longest}  ·  Parries ${parries}  ·  Hits taken ${hits}  ·  Allies ${allies}`;
     text(g,sub,W/2,343,'17px Georgia','#e7dac3','center');
     if(!opts.paused)text(g,stage===0?'Enter to skip':stage===5&&mode===1?'Enter to retry the checkpoint':'Enter to replay',
                           W/2,384,'13px sans-serif','#e7bf7a','center');
@@ -214,8 +221,9 @@ function render(g,s,opts){
     g.strokeStyle='#ffffdc';g.strokeRect(a-21,b-21,42,42);
   }
   for(let e of opts.events){
-    if(e.until-36>s[2]||e.until<s[2]||![1,2,3,4,5,6,7,11,13,14,15].includes(e.cue))continue;
-    const [a,b]=position(s,e.x,e.y),t=1-(e.until-s[2])/36, force=e.cue===15?52:26;
+    const age = s[2] - (e.until - 75);
+    if(age<0||age>=18||![1,2,3,4,5,6,7,11,13,14,15].includes(e.cue))continue;
+    const [a,b]=position(s,e.x,e.y),t=age/18, force=e.cue===15?52:26;
     for(let i=0;i<16;i++){
       const a0=hash(i+e.until)*TAU,d=t*force*(.5+hash(i));
       const x=a+Math.cos(a0)*d,y=b+Math.sin(a0)*d;

@@ -495,8 +495,13 @@ FString APassPawn::Readout() const
     if (G.mode == Mode::Score)
         return FString::Printf(TEXT("Hold the pass    %ds    Best %d"), 90 - G.elapsed / 60, Best);
     if (G.mode == Mode::Drill)
-        return FString::Printf(TEXT("Break the standard    %ds    %s"), 30 - G.elapsed / 60,
-                               G.flags ? TEXT("Routed") : TEXT("Q  Shove shield"));
+    {
+        if (G.flags)
+            return FString::Printf(TEXT("Column routed    %ds"), 30 - G.elapsed / 60);
+        if (G.elapsed < 300 && G.alive(0) && G.units[0].role == Role::Shield && !G.units[0].broken)
+            return FString::Printf(TEXT("Break the standard    %ds    Q  Shove shield"), 30 - G.elapsed / 60);
+        return FString::Printf(TEXT("Break the standard    %ds"), 30 - G.elapsed / 60);
+    }
     return FString::Printf(TEXT("Defend the cairn    %ds    %d / 25 escaped"), 60 - G.elapsed / 60,
                            G.stats.escapes);
 }
@@ -532,7 +537,7 @@ void APassHUD::DrawHUD()
                 break;
             }
         DrawText(
-            FString::Printf(TEXT("%ds    Best chain %d    Parries %d    Hits %d    Allies %d    Next rank +%d"),
+            FString::Printf(TEXT("%ds    Best chain %d    Parries %d    Hits taken %d    Allies %d    Next rank +%d"),
                             G.clock / 60, S.longest, S.parries, S.hits, S.allies, Gap),
             Gold, 32, 135, nullptr, Size);
         return;
@@ -549,6 +554,7 @@ void APassHUD::DrawHUD()
         if (U.wind || I == H.focus || U.boss())
         {
             const TCHAR *Tag = U.wind     ? (U.gun() ? TEXT("Aim") : TEXT("!"))
+                               : U.role == Role::Captain ? TEXT("Captain")
                                : U.boss() ? TEXT("Standard")
                                           : TEXT("+");
             if (Visible && Screen.X > 0 && Screen.X < Canvas->SizeX && Screen.Y > 0 && Screen.Y < Canvas->SizeY)
