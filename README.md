@@ -12,11 +12,11 @@ An original third-person battle in a forest pass at dawn. Close the western exit
 
 | Path | Status |
 |---|---|
-| [Unreal](Unreal) | UE 5.5 C++ survival prototype. Includes project, native source, editor Python level builder, four skeletal FBXs, five environment FBXs, trees, textures and animation metadata. Needs compilation and editor testing. |
+| [Unreal](Unreal) | UE 5.5 C++ survival prototype. Includes project, native source, editor Python level builder, four skeletal FBXs, six environment FBXs, trees, textures and animation metadata. Needs compilation and editor testing. |
 | [game](game) | Complete, playable TypeScript/WebGL campaign and score mode. Its combat, rules, UI and replay are the references for the native version. |
 | [Blender](Blender) | Open [Dawn.blend](Blender/Dawn.blend) for the revised cast. The older Rig and Cast scenes remain as editable sources and comparisons. |
 | [game/art](game/art) | Procedural character, scene and export scripts. They can overwrite generated outputs. Run on a work branch or scratch checkout. |
-| [tools](tools) | Asset verification, Blender/FBX round trip and matched-frame review. |
+| [tools](tools) | Asset verification, Blender/FBX round trip, [standalone UE capture](Unreal/README.md#native-gameplay-capture) and matched-frame review. |
 | [docs](docs) | Gameplay specification, shot list, tests and labelled visual references. |
 
 The original Blender lineup is shown below for comparison.

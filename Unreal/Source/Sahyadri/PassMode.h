@@ -9,6 +9,8 @@
 
 class ASkeletalMeshActor;
 class UCameraComponent;
+class UStaticMeshComponent;
+struct FPassRun;
 
 UCLASS()
 class SAHYADRI_API APassPawn : public APawn
@@ -17,6 +19,7 @@ class SAHYADRI_API APassPawn : public APawn
   public:
     APassPawn();
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void Tick(float DeltaSeconds) override;
     const Pass::Fight &GetFight() const { return Fight; }
     bool Ready() const { return Hero && !Foes.IsEmpty(); }
@@ -26,12 +29,18 @@ class SAHYADRI_API APassPawn : public APawn
   private:
     UPROPERTY() TObjectPtr<UCameraComponent> Eye;
     UPROPERTY() TObjectPtr<ASkeletalMeshActor> Hero;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Terrain;
+    mutable bool bGroundMiss = false;
+    FVector InPass(Pass::Vec Point, double Height = 1) const;
     UPROPERTY() TArray<TObjectPtr<ASkeletalMeshActor>> Foes;
+    friend struct FPassRun;
+    TSharedPtr<FPassRun> Run;
     Pass::Fight Fight;
     Pass::Command Queued = Pass::Command::None;
     float AimYaw = 0, Elevation = 11, FacingOffset = -90;
     float Accumulator = 0, Kick = 0;
     bool bPaused = false;
+    void Advance(const Pass::Input &Intent);
     void Present(float Dt);
 };
 

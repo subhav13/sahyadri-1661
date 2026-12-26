@@ -12,16 +12,16 @@ project = json.loads((root / 'Sahyadri.uproject').read_text())
 assert project['Modules'][0]['Name'] == 'Sahyadri'
 assert len(meta['clips']) == 18 and meta['clips'][11] == 'fall'
 ast.parse((root / 'Content/Python/build_pass.py').read_text(encoding='utf-8'))
-for name in ['Officer','Guard','Scout','Captain','Cliff','Stone','Trunk','Grass','Fern']:
+for name in ['Officer','Guard','Scout','Captain','PassFloor','Cliff','Stone','Trunk','Grass','Fern']:
     path = data / (name + '.fbx')
     raw = path.read_bytes()
     assert raw.startswith(b'Kaydara FBX Binary'), path
     if name in ('Officer','Guard','Scout','Captain'):
         assert all(k in raw for k in [b'Root', b'Pelvis', b'Thigh_R', b'Thigh_L', b'AnimationCurve', b'Tulwar']), name
     print(name, 'FBX', struct.unpack_from('<I', raw, 23)[0])
-for name in ['Cliff','Stone','Trunk','Grass','Fern','Trail','Metal','Hide','Cotton']:
-    suffixes = ['N', 'R'] if name in ('Metal','Hide','Cotton') else ['N','D']
-    if name == 'Trail':
+for name in ['Cliff','Stone','Trunk','Grass','Fern','Trail','Mud','Metal','Hide','Cotton']:
+    suffixes = ['N', 'D']
+    if name in ('Trail','Mud','Metal','Hide','Cotton'):
         suffixes.append('R')
     for suffix in suffixes:
         path = data / (name+'_'+suffix+'.jpg')
@@ -32,6 +32,9 @@ for name in ['ColumnFace','OfficerFace']:
 for name in ['tree_small_02', 'island_tree_01']:
     path = data / name
     gltf = json.loads((path/'model.gltf').read_text())
+    assert len(gltf['meshes']) == 1
+    modes = [m.get('alphaMode', 'OPAQUE') for m in gltf['materials']]
+    assert 'MASK' in modes and 'BLEND' not in modes, name
     for item in gltf['buffers'] + gltf['images']:
         uri = path / urllib.parse.unquote(item['uri'])
         assert uri.is_file() and uri.stat().st_size >= item.get('byteLength', 1), uri

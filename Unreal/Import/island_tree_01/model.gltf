@@ -44,7 +44,8 @@
       }
     },
     {
-      "alphaMode": "BLEND",
+      "alphaMode": "MASK",
+      "alphaCutoff": 0.38,
       "doubleSided": true,
       "name": "island_tree_01_leaves",
       "normalTexture": {

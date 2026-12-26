@@ -1,7 +1,9 @@
 """Run once with Unreal Editor 5.5. Creates /Game/Pass/FirstLight."""
+import functools
 import json
 import random
 import re
+import runpy
 from pathlib import Path
 
 import unreal as ue
@@ -53,6 +55,7 @@ def ingest(path, group, cls, kind=None):
                       custom_sample_rate=24, remove_redundant_keys=False)
         else:
             configure(ui.static_mesh_import_data, combine_meshes=True, auto_generate_collision=False,
+                      vertex_color_import_option=ue.VertexColorImportOption.REPLACE,
                       build_nanite=group in ('Cliff', 'Stone', 'Trunk'))
         job.options = ui
     tools.import_asset_tasks([job])
@@ -63,13 +66,14 @@ def ingest(path, group, cls, kind=None):
     return obj
 
 
+@functools.lru_cache(maxsize=None)
 def texture(name):
     tex = ingest(name + '.jpg', 'Maps/' + name, ue.Texture2D)
     if name.endswith('_N'):
         configure(tex, compression_settings=ue.TextureCompressionSettings.TC_NORMALMAP,
                   srgb=False, flip_green_channel=True)
     if name.endswith('_R'):
-        configure(tex, srgb=False)
+        configure(tex, compression_settings=ue.TextureCompressionSettings.TC_MASKS, srgb=False)
     return tex
 
 
@@ -84,31 +88,98 @@ def material(name, base=None, metal=0, rough=.76, detail=None):
     m = assets.load_asset(path) if assets.does_asset_exist(path) else tools.create_asset(
         label, folder, ue.Material, ue.MaterialFactoryNew())
     mel.delete_all_material_expressions(m)
-    configure(m, two_sided=True)
+    foliage = name in ('Grass', 'Fern')
+    skin = name in ('Skin', 'OfficerFace', 'ColumnFace')
+    configure(m, two_sided=True, shading_model=(
+        ue.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE if foliage else
+        ue.MaterialShadingModel.MSM_SUBSURFACE if skin else ue.MaterialShadingModel.MSM_DEFAULT_LIT))
+
     def node(cls, x, y, **kw):
         return configure(mel.create_material_expression(m, cls, x, y), **kw)
-    uv = node(ue.MaterialExpressionTextureCoordinate, -900, -150,
-              u_tiling=24. if name == 'Trail' else (3. if base else 1.),
-              v_tiling=11. if name == 'Trail' else (3. if base else 1.))
-    def sample(label, y, output):
-        tex = texture(label)
+
+    def wire(source, dest, input_name):
+        if not mel.connect_material_expressions(source[0], source[1], dest, input_name):
+            raise RuntimeError(f'{label} could not wire {source[1]} to {input_name}')
+
+    def output(source, pin):
+        if not mel.connect_material_property(source[0], source[1], pin):
+            raise RuntimeError(f'{label} could not connect {pin}')
+
+    def number(value, y):
+        return node(ue.MaterialExpressionConstant, -240, y, r=value), ''
+
+    def scale(signal, amount, x, y):
+        mul = node(ue.MaterialExpressionMultiply, x, y, const_b=amount)
+        wire(signal, mul, 'A')
+        return mul, ''
+
+    def mix(a, b, t, x, y):
+        lerp = node(ue.MaterialExpressionLinearInterpolate, x, y)
+        for value, field in [(a, 'A'), (b, 'B'), (t, 'Alpha')]:
+            wire(value, lerp, field)
+        return lerp, ''
+
+    tiling = 3. if base else 1.
+    uv = node(ue.MaterialExpressionTextureCoordinate, -1800, -70, u_tiling=tiling, v_tiling=tiling)
+
+    def sample(asset, y, channel='RGB', coords=uv):
         st = ue.MaterialSamplerType
-        mode = st.SAMPLERTYPE_NORMAL if label.endswith('_N') else (st.SAMPLERTYPE_LINEAR_COLOR if label.endswith('_R') else st.SAMPLERTYPE_COLOR)
-        s = node(ue.MaterialExpressionTextureSample, -610, y, texture=tex, sampler_type=mode)
-        mel.connect_material_expressions(uv, '', s, 'UVs')
-        mel.connect_material_property(s, 'R' if label.endswith('_R') else 'RGB', output)
-    if base:
-        rgb = node(ue.MaterialExpressionConstant3Vector, -310, -420, constant=ue.LinearColor(*base, 1))
-        mel.connect_material_property(rgb, '', prop.MP_BASE_COLOR)
+        mode = (st.SAMPLERTYPE_NORMAL if asset.endswith('_N') else
+                st.SAMPLERTYPE_MASKS if asset.endswith('_R') else st.SAMPLERTYPE_COLOR)
+        s = node(ue.MaterialExpressionTextureSample, -1430, y, texture=texture(asset), sampler_type=mode)
+        wire((coords, ''), s, 'UVs')
+        return s, channel
+
+    if name == 'Trail':
+        paint = node(ue.MaterialExpressionVertexColor, -1080, -40)
+        fine = node(ue.MaterialExpressionTextureCoordinate, -1800, 320, u_tiling=1.37, v_tiling=1.37)
+        def soil(suffix, y, channel='RGB'):
+            forest = sample('Trail_' + suffix, y, channel)
+            mud = sample('Mud_' + suffix, y + 290, channel, fine)
+            return mix(forest, mud, (paint, 'R'), -820, y)
+        albedo = soil('D', -1020)
+        gloss = soil('R', -390, 'R')
+        normal = soil('N', 280)
+        output(mix(albedo, scale(albedo, .42, -590, -960), (paint, 'G'), -300, -720), prop.MP_BASE_COLOR)
+        output(mix(gloss, scale(gloss, .48, -590, -290), (paint, 'G'), -300, -210), prop.MP_ROUGHNESS)
+        output(normal, prop.MP_NORMAL)
     else:
-        sample(name.removeprefix('Tear') + '_D', -490, prop.MP_BASE_COLOR)
-    if detail:
-        sample(detail + '_N', 230, prop.MP_NORMAL)
-    if detail and (src / (detail + '_R.jpg')).exists():
-        sample(detail + '_R', -120, prop.MP_ROUGHNESS)
-    else:
-        mel.connect_material_property(node(ue.MaterialExpressionConstant, -230, -85, r=rough), '', prop.MP_ROUGHNESS)
-    mel.connect_material_property(node(ue.MaterialExpressionConstant, -230, -240, r=metal), '', prop.MP_METALLIC)
+        if base:
+            colour = node(ue.MaterialExpressionConstant3Vector, -640, -740, constant=ue.LinearColor(*base, 1)), ''
+            if detail:
+                # Retain each dye. Modulate its brightness with the red channel
+                # of the measured weave, leather grain or oxidised metal.
+                gain = {'Metal': 3.6, 'Hide': 10.0, 'Cotton': 3.25}[detail]
+                detail_map = scale(sample(detail+'_D', -990, 'R'), gain, -990, -940)
+                mask = node(ue.MaterialExpressionLinearInterpolate, -720, -960, const_a=1., const_alpha=.34)
+                wire(detail_map, mask, 'B')
+                product = node(ue.MaterialExpressionMultiply, -450, -780)
+                wire(colour, product, 'A')
+                wire((mask, ''), product, 'B')
+                colour = product, ''
+        else:
+            colour = sample(name.removeprefix('Tear') + '_D', -740)
+        output(colour, prop.MP_BASE_COLOR)
+        if skin or foliage:
+            output(scale(colour, .42 if foliage else .28, -300, -540), prop.MP_SUBSURFACE_COLOR)
+            if skin:
+                output(number(.86, -370), prop.MP_OPACITY)
+        if detail:
+            output(sample(detail + '_N', 300), prop.MP_NORMAL)
+        gloss = number(rough, -65)
+        if detail and (src / (detail + '_R.jpg')).exists():
+            # Preserve the difference between burnished brass and dull steel.
+            rough_map = sample(detail + '_R', -100, 'R')
+            lerp = node(ue.MaterialExpressionLinearInterpolate, -540, -110, const_a=rough,
+                        const_alpha=.20 if metal > .5 else .48)
+            wire(rough_map, lerp, 'B')
+            gloss = lerp, ''
+        output(gloss, prop.MP_ROUGHNESS)
+        output(number(metal, -240), prop.MP_METALLIC)
+    if name in spec['materials']:
+        mel.set_material_usage(m, ue.MaterialUsage.MATUSAGE_SKELETAL_MESH)
+    if name in ('Stone', 'Trunk', 'Cliff'):
+        mel.set_material_usage(m, ue.MaterialUsage.MATUSAGE_NANITE)
     mel.recompile_material(m)
     return m
 
@@ -126,6 +197,7 @@ def landscape(mesh, pos, yaw, scale, surface=None):
             c.set_material(i, surface)
     a.set_actor_scale3d(V(*scale))
     c.set_mobility(ue.ComponentMobility.STATIC)
+    return a
 
 
 def build():
@@ -153,7 +225,14 @@ def build():
     scans = {}
     for n in ('Cliff', 'Stone', 'Trunk', 'Grass', 'Fern'):
         scans[n] = ingest(n + '.fbx', n, ue.StaticMesh, 'scan'), material(n, detail=n)
-    trail = material('Trail', detail='Trail')
+    trail = material('Trail')
+    floor = ingest('PassFloor.fbx', 'PassFloor', ue.StaticMesh, 'scan')
+    bounds = floor.get_bounding_box()
+    if abs(bounds.max.x - 8700) > 5 or abs(bounds.min.x + 4000) > 5:
+        raise RuntimeError('PassFloor scale or heading is incorrect. Check the FBX import axes.')
+    height = runpy.run_path(str(src.parent / 'Content/Python/pass_surface.py'))['surface']
+    def ground(x, y, offset):
+        return (x, y, offset + 100 * height(x * .01, -y * .01)[0])
     trees = []
     for n in ('tree_small_02', 'island_tree_01'):
         mesh = ingest(n + '/model.gltf', n, ue.StaticMesh)
@@ -161,12 +240,13 @@ def build():
         configure(settings, enabled=True)
         configure(mesh, nanite_settings=settings)
         trees.append(mesh)
-    assets.save_directory(root)
+    if not assets.save_directory(root):
+        raise RuntimeError("Failed to save imported assets")
     if not levels.new_level(level):
         raise RuntimeError('Cannot create ' + level)
     def unit(name, pos, yaw, squad=0):
         mesh, track = models[name]
-        a = spawn(ue.SkeletalMeshActor, pos, yaw)
+        a = spawn(ue.SkeletalMeshActor, ground(*pos), yaw)
         c = a.get_component_by_class(ue.SkeletalMeshComponent)
         c.set_mobility(ue.ComponentMobility.MOVABLE)
         c.set_skeletal_mesh_asset(mesh)
@@ -180,28 +260,21 @@ def build():
                 ue.log_warning('Unmatched material ' + str(slot))
     unit('Officer', (0, 0, 1), 0)
     spawn(ue.PlayerStart, (-365, 0, 138))
-    for j in range(16):
-        for k in range(7):
-            role = 'Captain' if k == 3 and j % 5 == 0 else 'Scout' if (j+k) % 3 == 1 else 'Guard'
-            # A shield sets the opening problem. The scouts arrive on different
-            # lines before the column, leaving a gap to reach the captain.
-            entry = {2: (505, -220, 1), 4: (563, 235, 1), 1: (326, 12, 1)}
-            position = (755+j*171+uniform(-34,34), (k-3)*119+uniform(-22,22), 1)
-            if j == 0 and k in entry:
-                role = 'Guard' if k == 1 else 'Scout'
-                position = entry[k]
-            unit(role, position, 180, min(3, (j+2)//5))
-    landscape(assets.load_asset('/Engine/BasicShapes/Cube.Cube'), (2050,0,-50), 0, (66,30,1), trail)
+    column = runpy.run_path(str(src.parent / 'Content/Python/pass_layout.py'))['column']
+    for role, position, squad in column(rng):
+        unit(role, position, 180, squad)
+    terrain = landscape(floor, (0,0,0), 0, (1,1,1), trail)
+    configure(terrain, tags=[ue.Name('PassFloor')])
     def patch(label, x, y, z, s, yaw=None):
         mesh, surface = scans[label]
-        landscape(mesh, (x,y,z), uniform(-180,180) if yaw is None else yaw,
+        landscape(mesh, ground(x,y,z), uniform(-180,180) if yaw is None else yaw,
                   s if isinstance(s,tuple) else (s,s,s), surface)
     for side in (-1,1):
         for j in range(12):
-            patch('Cliff', j*550-870, side*1350, -50, (1.8,1.45,uniform(2.3,4.7)), 90*side+uniform(-18,18))
+            patch('Cliff', j*550-870, side*1350, -255, (1.8,1.45,uniform(2.3,4.7)), 90*side+uniform(-18,18))
         for j in range(34):
             h = uniform(2.25,4.5)
-            landscape(trees[j%2], (j*182-810,side*uniform(760,1250),-35),uniform(-180,180),(h*.8,h*.8,h))
+            landscape(trees[j%2], ground(j*182-810,side*uniform(760,1250),-35),uniform(-180,180),(h*.8,h*.8,h))
         for j in range(42):
             patch('Stone',uniform(-650,5000),side*uniform(663,910),-18,uniform(.21,.86))
         for j in range(6):
@@ -209,11 +282,19 @@ def build():
         for j in range(185):
             patch('Fern',uniform(-630,4930),side*uniform(503,840),-3,uniform(.65,2))
             patch('Grass',uniform(-630,4930),side*uniform(352,680),-2,uniform(.4,2.5))
+    # Broken silhouettes beyond both ends of the play area.
+    for sign, ridge in ((1, 6300), (-1, -2490)):
+        for i in range(-6, 7):
+            x, y = ridge + uniform(-440,440), i * 295 + uniform(-105,105)
+            h = uniform(2.8,5.5)
+            landscape(trees[i%2], ground(x,y,-65), uniform(-180,180), (h*.86,h*.86,h))
+            if i % 2 == 0:
+                patch('Cliff', x+sign*540, y, -155, (2.4,2.1,uniform(2.8,5.4)))
     spawn(ue.SkyAtmosphere, (0,0,0))
     sun = spawn(ue.DirectionalLight, (0,0,1200), 193, -14).get_component_by_class(ue.DirectionalLightComponent)
     sun.set_mobility(ue.ComponentMobility.MOVABLE)
     configure(sun, intensity=42000., atmosphere_sun_light=True, use_temperature=True,
-              temperature=4050., light_source_angle=1.22, volumetric_scattering_intensity=1.6)
+              temperature=4275., contact_shadow_length=.045, light_source_angle=1.22, volumetric_scattering_intensity=1.6)
     sky = spawn(ue.SkyLight, (0,0,700)).get_component_by_class(ue.SkyLightComponent)
     sky.set_mobility(ue.ComponentMobility.MOVABLE)
     configure(sky, real_time_capture=True, intensity=.84)

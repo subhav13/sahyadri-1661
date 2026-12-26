@@ -12,7 +12,7 @@ See ANIMATIONS.md for inspection and motion mapping. The full source packs are e
 
 ## Poly Haven
 
-[CC0 licence](https://polyhaven.com/license). The browser uses WebP derivatives. Blender uses source maps. The Unreal source package includes selected original glTF trees and converted geometry and textures.
+[CC0 licence](https://polyhaven.com/license). The browser uses WebP derivatives. Blender uses source maps. The Unreal source package includes glTF trees with masked leaf materials and converted geometry and textures.
 * [Spruit Sunrise](https://polyhaven.com/a/spruit_sunrise) by Greg Zaal
 * [Forest Ground 04](https://polyhaven.com/a/forest_ground_04) by Rob Tuytel, Rico Cilliers
 * [Metal Plate](https://polyhaven.com/a/metal_plate) by Rob Tuytel

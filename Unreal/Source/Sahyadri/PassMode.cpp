@@ -1,10 +1,14 @@
 #include "PassMode.h"
+#include "PassRun.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Canvas.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
+#include "CollisionQueryParams.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -26,14 +30,25 @@ APassPawn::APassPawn()
     Eye->FieldOfView = 78;
 }
 
-static FVector InPass(Pass::Vec Point, double Height = 1)
+FVector APassPawn::InPass(Pass::Vec Point, double Height) const
 {
-    return FVector(Point.x * 100., Point.y * 100., Height);
+    FVector Place(Point.x * 100., Point.y * 100., Height);
+    if (Terrain)
+    {
+        const FCollisionQueryParams Params(SCENE_QUERY_STAT(PassSurface), true);
+        const FVector Vertical(0, 0, 3000);
+        FHitResult Surface;
+        if (Terrain->LineTraceComponent(Surface, Place + Vertical, Place - Vertical, Params))
+            Place.Z += Surface.ImpactPoint.Z;
+        else
+            bGroundMiss = true;
+    }
+    return Place;
 }
 
-static void Animate(ASkeletalMeshActor *Actor, Pass::Vec Place, float Yaw, Pass::Pose Pose, float Offset)
+static void Animate(ASkeletalMeshActor *Actor, FVector Place, float Yaw, Pass::Pose Pose, float Offset)
 {
-    Actor->SetActorLocationAndRotation(InPass(Place), FRotator(0, FMath::RadiansToDegrees(Yaw) + Offset, 0));
+    Actor->SetActorLocationAndRotation(Place, FRotator(0, FMath::RadiansToDegrees(Yaw) + Offset, 0));
     if (auto *Track = Actor->GetSkeletalMeshComponent()->GetSingleNodeInstance())
         Track->SetPosition((Pose.clip * 24.f + 23.f * FMath::Clamp(Pose.phase, 0.f, 1.f)) *
                                Track->GetLength() / 431.f,
@@ -43,6 +58,14 @@ static void Animate(ASkeletalMeshActor *Actor, Pass::Vec Place, float Yaw, Pass:
 void APassPawn::BeginPlay()
 {
     Super::BeginPlay();
+    for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+    {
+        if (It->ActorHasTag(TEXT("PassFloor")))
+        {
+            Terrain = It->GetStaticMeshComponent();
+            break;
+        }
+    }
     for (TActorIterator<ASkeletalMeshActor> It(GetWorld()); It; ++It)
     {
         if (It->Tags.Num() < 2 || !(It->ActorHasTag("Officer") || It->ActorHasTag("Guard") ||
@@ -83,6 +106,23 @@ void APassPawn::BeginPlay()
     }
     if (Ready())
         Present(0.f);
+#if !UE_BUILD_SHIPPING
+    Run = FPassRun::Start(*this);
+#endif
+}
+
+void APassPawn::EndPlay(const EEndPlayReason::Type Reason)
+{
+    Run.Reset();
+    Super::EndPlay(Reason);
+}
+
+void APassPawn::Advance(const Pass::Input &Intent)
+{
+    const int32 Before = Fight.freeze;
+    Fight.step(Intent);
+    if (Fight.freeze > Before)
+        Kick = Fight.freeze * 1.3f;
 }
 
 void APassPawn::Tick(float Dt)
@@ -91,6 +131,13 @@ void APassPawn::Tick(float Dt)
     auto *PC = Cast<APlayerController>(GetController());
     if (!PC || !Ready())
         return;
+#if !UE_BUILD_SHIPPING
+    if (Run)
+    {
+        Run->Tick(*this, Dt);
+        return;
+    }
+#endif
     auto Pressed = [PC](FKey K) { return PC->WasInputKeyJustPressed(K); };
     auto Held = [PC](FKey K) { return PC->IsInputKeyDown(K); };
     if (Pressed(EKeys::Enter))
@@ -151,10 +198,7 @@ void APassPawn::Tick(float Dt)
         if (Queued == Pass::Command::None && !Intent.guard &&
             (Held(EKeys::LeftMouseButton) || Held(EKeys::J)))
             Intent.pressed = Pass::Command::Strike;
-        const int32 Before = Fight.freeze;
-        Fight.step(Intent);
-        if (Fight.freeze > Before)
-            Kick = Fight.freeze * 1.3f;
+        Advance(Intent);
         Queued = Pass::Command::None;
         Accumulator -= Pass::Fight::Step;
     }
@@ -163,11 +207,11 @@ void APassPawn::Tick(float Dt)
 
 void APassPawn::Present(float Dt)
 {
-    Animate(Hero, Fight.hero, Fight.yaw, Fight.heroPose(), FacingOffset);
+    Animate(Hero, InPass(Fight.hero), Fight.yaw, Fight.heroPose(), FacingOffset);
     for (int32 I = 0; I < Fight.size; ++I)
     {
         const auto &S = Fight.soldiers[I];
-        Animate(Foes[I], S.pos, S.yaw, Fight.pose(I), FacingOffset);
+        Animate(Foes[I], InPass(S.pos), S.yaw, Fight.pose(I), FacingOffset);
     }
     Kick = FMath::Max(0.f, Kick - 50 * Dt);
     const auto Right = Pass::facing(AimYaw).right();

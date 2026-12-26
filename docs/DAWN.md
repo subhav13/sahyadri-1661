@@ -18,6 +18,12 @@ The opening shield approaches down the middle. Two scouts arrive on staggered li
 
 The simulation steps at 60 Hz. Soldiers reconsider goals at 10 Hz. Neighbour separation uses a one-metre grid. Sight uses distance and angle on the open lane. Nearby attacks can reveal a position. Search memory expires. The arena has no obstacle-aware pathfinding. Further work includes contact alignment, animation transitions, varied faces within each role and performance at crowd scale.
 
+### Preparing a native run
+
+The [capture runner](../tools/capture_pass.py) launches a standalone game twice, once for frame timing and once for a fixed-rate 30-second clip. [Setup and interpretation](../Unreal/README.md#native-gameplay-capture) cover hardware and evidence checks. Neither a UE build nor a GPU timing result is available yet.
+
+The new painted trail replaces the cube. In Blender the reimported FBX contained 29,202 vertices and its height differed from the source by less than 8 mm at 22,080 sampled positions. The pawn traces against this surface to place the camera and actors. Individual foot placement still needs IK. The level builder mixes mud and forest litter, varies surface dampness, masks the tree leaves, and applies scanned grain to the costume dyes.
+
 ## Character study
 
 ![Blender Cycles officer and guard](../Blender/Dawn.png)
@@ -33,6 +39,7 @@ Open [Dawn.blend](../Blender/Dawn.blend) at frame 10 for this setup. The foregro
 | `python3 tools/verify.py` | Asset digests, source references, FBX and replay structure checked. |
 | `tools/test_pass.sh` | Timing boundaries, dodge distance, direction lock, focus, shove limit, interrupted attacks, search, screening, flanking and local surrender passed. |
 | `tools/test_pass.sh -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie` | Same cases passed on Linux with GCC 14.2. |
+| 30-second input test | At the generated starting positions, the portable pilot finished with 37 health, 15 parries and 94 surrenders on GCC 14.2. This is a simulation test. |
 | 140-soldier stress case | 5,400 simulation ticks. Three simultaneous windups at peak. Health is replenished to exercise the entire clock. |
 | 112-soldier input-only pilot | A regular formation with the opening shield and two scouts. All 112 surrendered in 4,207 simulation ticks with 162 parries. The pilot sees all telegraphs and has ideal timing. This is a logic test. |
 | `blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/check_blender.py` | Three scenes opened. Four reimported FBXs had 21 joints and 432 samples. Head height through the walk ranged from 1.471 to 1.505 m. |

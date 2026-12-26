@@ -32,3 +32,11 @@ for name in ['tree_small_02','island_tree_01']:
  dest=P/name;shutil.copytree(D/name,dest,dirs_exist_ok=True)
 shutil.copy(D/'maps/forest_ground_05_Diffuse.jpg',P/'Trail_D.jpg')
 shutil.copy(D/'maps/forest_ground_05_nor_gl.jpg',P/'Trail_N.jpg')
+for slot, tex in [('Cotton','quatrefoil_jacquard_fabric'), ('Metal','rusty_metal_03'),
+                  ('Hide','brown_leather'), ('Mud','brown_mud_03'), ('Trail','forest_ground_05')]:
+ for channel,suffix in [('Diffuse','D'),('Rough','R'),('nor_gl','N')]:
+  shutil.copy(D/'maps'/f'{tex}_{channel}.jpg',P/f'{slot}_{suffix}.jpg')
+# Nanite cannot draw translucent leaf cards. Retain the original opacity maps.
+for tree in ('tree_small_02', 'island_tree_01'):
+ path=P/tree/'model.gltf'
+ path.write_text(path.read_text().replace('"alphaMode": "BLEND"', '"alphaMode": "MASK",\n      "alphaCutoff": 0.38'))

@@ -56,3 +56,22 @@ for name in names:
 
     assert (sword(52) - sword(1)).length > 0.05
     print("Reimport", name, len(arm.data.bones), "bones", list(frames), "frames")
+
+# Sample the exported trail at non-grid points throughout the fight.
+import runpy
+from mathutils import Vector
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.fbx(filepath=str(root / 'Unreal/Import/PassFloor.fbx'), colors_type='LINEAR')
+surface = runpy.run_path(str(root / 'Unreal/Content/Python/pass_surface.py'))['surface']
+floor = bpy.context.selected_objects[0]
+assert len(floor.data.vertices) == 29202
+assert len(floor.data.uv_layers) == 1 and len(floor.data.color_attributes) == 1
+errors = []
+for x in range(-50, 430):
+    for y in range(-45, 46, 2):
+        hit, point, _, _ = floor.ray_cast(Vector((x*.1, y*.1, 20)), Vector((0, 0, -1)))
+        assert hit
+        errors.append(abs(point.z - surface(x*.1, y*.1)[0]))
+print(len(errors), 'terrain samples, max error in centimetres', max(errors)*100)
+assert max(errors) < .01

@@ -14,6 +14,7 @@ The browser already includes its runtime assets. The Blender scripts here are op
 | rig_export | Sahyadri-Rig.blend, four animation FBXs and a material manifest |
 | studio | Sahyadri-Cast.blend and Cast.png from the exported rigs |
 | nature | five environment meshes, FBXs, glTF trees and map extracts |
+| pass_terrain | PassFloor.fbx with two vertex channels controlling soil and dampness |
 | trees | two transparent tree renders |
 | pass | shot.blend with the forest, officer and column |
 | finish | Sahyadri-Pass.blend and First-Light.png |
