@@ -1,0 +1,42 @@
+# Pass at Dawn
+
+## Play the opening exchange
+
+In the browser build, choose **Begin campaign** for the new close-up, or **Hold the pass** for the changing attack lanes. Press Q to break the first shield and left-click to strike. Watch the soldier behind the first attacker. He can turn to cover the less crowded side while his partner winds up. The score encounter checks both shoulders and the pass edges. The campaign retains the original replay rules.
+
+![WebGL opening in Chromium, high preset](images/DawnWeb.jpg)
+
+![WebGL score encounter in Chromium, low preset](images/HoldWeb.jpg)
+
+These frames came from the built WebGL game running on software WebGL with frame scheduling controlled for capture. They show the opening and a shove. Real-time performance on a gaming PC is unmeasured.
+
+## The native encounter
+
+[PassFight.cpp](../Unreal/Source/Sahyadri/PassFight.cpp) drives the [Unreal pawn](../Unreal/Source/Sahyadri/PassMode.cpp) and the [headless C++ tests](../tools/pass_test.cpp). Follow the [editor setup](../Unreal/README.md) for the map.
+
+The opening shield approaches down the middle. Two scouts arrive on staggered lines. A long guard invites a flank. A shove costs stamina and opens a guard for 156 ticks. Raising the shield within 11 ticks of a frontal hit staggers the attacker for 90 ticks. A dodge can clear a committed cut. A successful counter resolves once. Downing the captain prompts only his own section to kneel, with the delay increasing by distance.
+
+The simulation steps at 60 Hz. Soldiers reconsider goals at 10 Hz. Neighbour separation uses a one-metre grid. Sight uses distance and angle on the open lane. Nearby attacks can reveal a position. Search memory expires. The arena has no obstacle-aware pathfinding. Further work includes contact alignment, animation transitions, varied faces within each role and performance at crowd scale.
+
+## Character study
+
+![Blender Cycles officer and guard](../Blender/Dawn.png)
+
+Open [Dawn.blend](../Blender/Dawn.blend) at frame 10 for this setup. The foreground uses the editable rigs. A forest plate from the earlier landscape sits behind them. The four roles use individually measured surfaces, UVs, eyelid and jaw controls, fitted hair and independent boot bones. The helmets have linked mail. The eyes still use portrait colour and a gloss region. There is no full facial performance rig. The Blender materials and lighting are specific to this study. The browser uses lighter geometry and the Unreal importer builds separate materials.
+
+[Rebuild the character files](../game/art/README.md) only when needed. The packed rig, Blender study, four FBXs and landmark measurements are all supplied.
+
+## Reproducible checks
+
+| Check | Observed result |
+| --- | --- |
+| `python3 tools/verify.py` | Asset digests, source references, FBX and replay structure checked. |
+| `tools/test_pass.sh` | Timing boundaries, dodge distance, direction lock, focus, shove limit, interrupted attacks, search, screening, flanking and local surrender passed. |
+| `tools/test_pass.sh -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie` | Same cases passed on Linux with GCC 14.2. |
+| 140-soldier stress case | 5,400 simulation ticks. Three simultaneous windups at peak. Health is replenished to exercise the entire clock. |
+| 112-soldier input-only pilot | A regular formation with the opening shield and two scouts. All 112 surrendered in 4,207 simulation ticks with 162 parries. The pilot sees all telegraphs and has ideal timing. This is a logic test. |
+| `blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/check_blender.py` | Three scenes opened. Four reimported FBXs had 21 joints and 432 samples. Head height through the walk ranged from 1.471 to 1.505 m. |
+| `npm test`, `npm run replay` and `npm run offline` in game/ | Ten campaign seeds cleared, tactical checks passed, the campaign reproduced 6,612 ticks, and the standalone bundle built. |
+| Chromium with SwiftShader | Both preset captures completed without console errors. Score mode accepted Q and opened the pause menu. |
+
+No Unreal Editor, UnrealBuildTool, Windows SDK or hardware GPU was available for this run. The pawn, map builder, import, material assignments, cooked binary and device performance still require a UE 5.5 session. There is no Unreal gameplay capture here.

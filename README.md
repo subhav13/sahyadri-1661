@@ -2,9 +2,11 @@
 
 An original third-person battle in a forest pass at dawn. Close the western exit, break three standards and force the column to surrender. Inspired by the Battle of Umberkhind. The player is a fictional Maratha officer.
 
-![The browser campaign at the western cairn](docs/images/ThePass.jpg)
+![Officer and shield bearer in the Dawn Blender study](Blender/Dawn.png)
 
-**[Start the Devin assignment](DEVIN.md)** · [Game design](docs/DESIGN.md) · [Replay and testing](docs/REVIEW.md) · [UE setup](Unreal/README.md) · [Credits](game/CREDITS.md)
+*Blender Cycles character study at frame 10.* [See the playable WebGL opening](docs/images/DawnWeb.jpg) and [the low preset in combat](docs/images/HoldWeb.jpg). The Unreal build still needs an editor run.
+
+**[Pass at Dawn](docs/DAWN.md)** · [Game design](docs/DESIGN.md) · [Replay and testing](docs/REVIEW.md) · [UE setup](Unreal/README.md) · [Credits](game/CREDITS.md)
 
 ## What you have
 
@@ -12,12 +14,12 @@ An original third-person battle in a forest pass at dawn. Close the western exit
 |---|---|
 | [Unreal](Unreal) | UE 5.5 C++ survival prototype. Includes project, native source, editor Python level builder, four skeletal FBXs, five environment FBXs, trees, textures and animation metadata. Needs compilation and editor testing. |
 | [game](game) | Complete, playable TypeScript/WebGL campaign and score mode. Its combat, rules, UI and replay are the references for the native version. |
-| [Blender](Blender) | Two packed Blender 4.3 character scenes. Use the Rig file for editing and the Cast file for studio lighting and composition. |
+| [Blender](Blender) | Open [Dawn.blend](Blender/Dawn.blend) for the revised cast. The older Rig and Cast scenes remain as editable sources and comparisons. |
 | [game/art](game/art) | Procedural character, scene and export scripts. They can overwrite generated outputs. Run on a work branch or scratch checkout. |
 | [tools](tools) | Asset verification, Blender/FBX round trip and matched-frame review. |
 | [docs](docs) | Gameplay specification, shot list, tests and labelled visual references. |
 
-The first image here is WebGL. This cast study is a Blender render.
+The original Blender lineup is shown below for comparison.
 
 ![Studio study of the scout, officer, captain and guard](docs/images/Cast.png)
 
@@ -47,7 +49,7 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/ch
 
 Use Windows, Unreal Engine 5.5, Visual Studio 2022 with Game development with C++, a Windows SDK and a DX12 SM6 GPU. Follow [Unreal/README.md](Unreal/README.md). The first step is to build **SahyadriEditor**. The map is generated inside the editor from **Unreal/Content/Python/build_pass.py**. Opening the project initially shows Entry. The target native map is **/Game/Pass/FirstLight**. The repository does not include the engine, a prebuilt executable or a prebuilt .umap.
 
-For orientation, the prototype currently binds Q to sweep, R to restart and T to rotate the imported model offset. The target web controls are documented in [the porting guide](docs/DESIGN.md). The earlier web release and the new engine project have different scope. Use [the evidence checklist](docs/REVIEW.md) to report progress.
+In Unreal, press Q to shove, F to sweep and T to focus. Press P to pause or Enter to restart. On Linux or macOS with a C++20 compiler, run `tools/test_pass.sh` to exercise the same encounter logic without the Unreal renderer. See [the validation notes](docs/DAWN.md) for what these tests cover.
 
 ## Contributing and rights
 
@@ -57,4 +59,4 @@ Original code and associated documentation use the [MIT license](LICENSE). Third
 
 ## Reproducing the asset check
 
-The 91 source assets are listed in [tools/assets.json](tools/assets.json) with SHA-256 hashes. When intentionally replacing an asset, verify its licence, review its file path and credit, then run `python tools/index_assets.py`. Inspect the diff before committing. The index covers the two Blender scenes, Unreal imports, browser textures, browser meshes and source motion and head data. Do not regenerate the index to silence a missing-file error.
+The source assets are listed in [tools/assets.json](tools/assets.json) with SHA-256 hashes. When intentionally replacing an asset, verify its licence, review its file path and credit, then run `python tools/index_assets.py`. Inspect the diff before committing. The index covers the two Blender scenes, Unreal imports, browser textures, browser meshes and source motion and head data. Do not regenerate the index to silence a missing-file error.

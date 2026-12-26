@@ -1,6 +1,10 @@
 # Release observations
 
-## Current build
+## Pass at Dawn
+
+See [the current validation notes](../docs/DAWN.md). The following observations describe earlier baselines.
+
+## Baseline build
 
 The TypeScript production build and the simulation checks in `npm test` passed. The suite covers shield blocking, shove, parry, dodge distance, delayed volley, falling units, escape loss, defeat at each checkpoint, fast stage resets, and a full score round with immediate replay. The score bot initially lost under sustained gunfire. It now tracks the matchlock telegraph and blocks incoming shots.
 

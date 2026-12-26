@@ -45,7 +45,7 @@ Use a stage checkpoint and aim for a warm retry under two seconds. Test the thir
 
 Start with 100 HP and a 150 ms input buffer. Prefer the nearest appropriate target within 60° of input or camera, with explicit priority for focus and riposte. Block or dodge can cancel recovery. Register input to first visible motion in under 80 ms on the target PC. Tune hit stop from 30 ms light and 60 ms heavy. Use brief 40% speed for a parry. Gate directional sound, dust, contact spark, reaction, rumble and camera response from the same resolved contact.
 
-Native prototype differences matter. Q currently sweeps, R restarts and T cycles import orientation. Move the last function to a development setting, remove the binding conflicts and document migration. The early native HUD and health units are placeholders. The web name “Officer” on a mesh means the player. An enemy standard bearer is a separate role. The captain design is shared in the prototype.
+Native prototype differences matter. Q shoves, F sweeps and T toggles focus. Enter restarts and P pauses. The pawn infers mesh orientation from the thigh sockets. The early native HUD and health units are placeholders. The web name “Officer” on a mesh means the player. An enemy standard bearer is a separate role. The captain design is shared in the prototype.
 
 ## Intelligence and crowd
 
