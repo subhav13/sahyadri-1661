@@ -1,0 +1,4 @@
+interface:
+  display_name: "Afterlight Browser Realism"
+  short_description: "Improve game lighting, materials, motion and visual tests"
+  default_prompt: "Use $afterlight-browser-realism to inspect a playable route, improve its biggest visual mismatch, and compare matched views and real-time performance."
