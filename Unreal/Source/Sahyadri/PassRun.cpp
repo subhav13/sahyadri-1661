@@ -77,7 +77,7 @@ TSharedPtr<FPassRun> FPassRun::Start(APassPawn &Pawn)
         FApp::SetFixedDeltaTime(1. / 30.);
         FApp::SetUseFixedTimeStep(true);
     }
-    Run->Rows = TEXT("frame,wall_ms,steps,tick,hp,parries,yielded,x,y,yaw\n");
+    Run->Rows = TEXT("frame,wall_ms,steps,tick,hp,parries,yielded,x,y,yaw,pitch_deg,eye_x_cm,eye_y_cm,eye_z_cm\n");
     return Run;
 }
 
@@ -174,8 +174,10 @@ void FPassRun::Tick(APassPawn &Pawn, float Dt)
     }
     Pawn.Present(Dt);
     ++Frames;
-    Rows += FString::Printf(TEXT("%d,%.4f,%d,%d,%d,%d,%d,%.4f,%.4f,%.5f\n"), Frames, Ms, Pilot.steps, G.tick,
-                            G.hp, G.parries, G.yielded, G.hero.x, G.hero.y, Pawn.AimYaw);
+    const FVector Eye = Pawn.GetActorLocation();
+    Rows += FString::Printf(TEXT("%d,%.4f,%d,%d,%d,%d,%d,%.4f,%.4f,%.5f,%.4f,%.3f,%.3f,%.3f\n"),
+                            Frames, Ms, Pilot.steps, G.tick, G.hp, G.parries, G.yielded, G.hero.x, G.hero.y,
+                            Pawn.AimYaw, Pawn.GetActorRotation().Pitch, Eye.X, Eye.Y, Eye.Z);
     if (bCapture)
     {
         if (Pilot.steps != Frames * 2)

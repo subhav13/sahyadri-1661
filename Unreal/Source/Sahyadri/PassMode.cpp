@@ -147,6 +147,7 @@ void APassPawn::Advance(const Pass::Input &Intent)
 {
     const int32 Before = Fight.freeze;
     Foley.advance(Fight, Intent, [this](const Pass::SoundEvent &Event) { PlayEvent(Event); });
+    Orbit.advance(Fight, AimYaw);
     if (Fight.freeze > Before)
         Kick = Fight.freeze * 1.3f;
 }
@@ -195,6 +196,8 @@ void APassPawn::Tick(float Dt)
 
     float X = 0, Y = 0;
     PC->GetInputMouseDelta(X, Y);
+    if (Pressed(EKeys::C))
+        Orbit.assist = !Orbit.assist;
     if (Pressed(EKeys::T))
         Fight.toggleFocus(AimYaw);
     if (Fight.focus >= 0)
@@ -245,12 +248,9 @@ void APassPawn::Present(float Dt)
     const auto Right = Pass::facing(AimYaw).right();
     const float Shoulder = Fight.focus >= 0 ? .36f : .56f;
     FVector Pivot = InPass(Fight.hero + Right * Shoulder, 137 + Kick);
-    const FRotator Look(-Elevation, FMath::RadiansToDegrees(AimYaw), 0);
+    const FRotator Look(-Orbit.pitch(Elevation), FMath::RadiansToDegrees(AimYaw), 0);
     const FVector Back = -Look.Vector();
-    double Arm = Fight.focus >= 0 ? 307. : 362.;
-    // The editor's foliage starts just beyond the two playable banks.
-    if (FMath::Abs(Back.Y) > .001)
-        Arm = FMath::Min(Arm, FMath::Max(105., ((Back.Y > 0 ? 505. : -505.) - Pivot.Y) / Back.Y));
+    const double Arm = 100. * Pass::View::arm(float(Pivot.Y * .01), float(Back.Y), Fight.focus >= 0);
     Eye->FieldOfView = FMath::FInterpTo(Eye->FieldOfView, Fight.focus >= 0 ? 65.f : 74.f, Dt, 6.f);
     SetActorLocationAndRotation(Pivot + Back * (Arm - Kick), Look);
 }
@@ -333,6 +333,6 @@ void APassHUD::DrawHUD()
         Center(Message, .82f * H, Gold, 1.27f);
     if (G.tick < 540)
         Center(TEXT("WASD  Move     LMB  Strike     RMB  Guard     Q  Shove     F  Sweep     Space  Dodge    "
-                    " T  Focus     P  Pause"),
+                    " T  Focus     C  Camera assist     P  Pause"),
                H * .955f, Ivory, .97f);
 }

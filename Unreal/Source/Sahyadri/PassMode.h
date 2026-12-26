@@ -6,6 +6,7 @@
 #include "GameFramework/Pawn.h"
 #include "PassFight.h"
 #include "PassFoley.h"
+#include "PassView.h"
 #include "PassMode.generated.h"
 
 class ASkeletalMeshActor;
@@ -34,6 +35,7 @@ class SAHYADRI_API APassPawn : public APawn
     UPROPERTY() TArray<TObjectPtr<USoundWave>> Voices;
     UPROPERTY() TObjectPtr<UAudioComponent> Breeze;
     Pass::Foley Foley;
+    Pass::View Orbit;
     void PlayEvent(const Pass::SoundEvent &Event);
     UPROPERTY() TObjectPtr<ASkeletalMeshActor> Hero;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Terrain;
