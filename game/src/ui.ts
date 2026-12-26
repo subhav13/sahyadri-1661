@@ -38,12 +38,15 @@ export class UI {
         fn();
         g.input.clear();
       });
-    const begin = (mode: string) => {
+    const begin = (mode: string, watch = false) => {
+      g.bot = watch;
       g.start(mode);
       this.menu("");
     };
     choose("campaign", () => begin("story"));
     choose("hold", () => begin("hold"));
+    choose("watch", () => begin("hold", true));
+    choose("takeover", () => g.takeControl());
     choose("pause", () => this.pause());
     choose("history", () => this.menu("Umberkhind, 1661"));
     choose("options", () => this.menu("Settings"));
@@ -123,6 +126,10 @@ export class UI {
       else el("panel").querySelector("button")?.click();
       return;
     }
+    if (this.g.bot && this.g.status === "play") {
+      this.g.takeControl();
+      return;
+    }
     if (this.g.status === "menu")
       (
         document.querySelector<HTMLButtonElement>("#front .picked") ||
@@ -171,7 +178,7 @@ export class UI {
         rows([
           ["Move / Look", "WASD / Mouse"],
           ["Focus on opponent", "T / Middle click"],
-          ["Strike / Block", "Left / Right click"],
+          ["Strike / Block", "J / K or left / right click"],
           ["Sweep / Shove", "F / Q"],
           ["Dodge / Volley", "Space / E"],
           ["Patta Storm", "R at full resolve"],
@@ -200,7 +207,13 @@ export class UI {
           ["Parries", g.parries],
           ["Hits taken", g.taken],
           ["Marathas standing", g.standing],
-          ...(g.mode === "hold" ? [["Device best", g.best]] : []),
+          ...(g.mode === "hold"
+            ? [
+                g.assisted
+                  ? ["Exhibition", "Unranked"]
+                  : ["Device best", g.best],
+              ]
+            : []),
         ]) +
         "<p>" +
         (rank < 4
@@ -259,22 +272,27 @@ export class UI {
       play = g.status === "play";
     i.lock = play && !g.paused && g.stage > 0;
     el("front").hidden = !home;
+    el("takeover").hidden = !play || !g.bot;
+    el("touch").hidden = g.bot;
+    i.lock = i.lock && !g.bot;
     el("mute").hidden = !home;
     el("hud").hidden = !play || this.cine || !!this.mode;
     document.body.classList.toggle("play", play && !g.paused);
     if (this.debug)
       text(
         "debug",
-        fps.toFixed(1) +
-          " FPS • " +
-          (1000 / fps).toFixed(1) +
-          " ms • " +
-          calls +
-          " draws\n" +
-          g.units.length +
-          " units • " +
-          Math.round(ratio * 100) +
-          "% LOD",
+        fps <= 0
+          ? "Ready"
+          : fps.toFixed(1) +
+              " FPS • " +
+              (1000 / fps).toFixed(1) +
+              " ms • " +
+              calls +
+              " draws\n" +
+              g.units.length +
+              " units • " +
+              Math.round(ratio * 100) +
+              "% LOD",
       );
     if (home) return;
     if (!play) {
@@ -339,13 +357,13 @@ export class UI {
     if (g.focus) tip = key("T", "Release focus");
     if (g.counter) tip = key("Strike", "Riposte");
     if (!g.stage) tip = this.touch ? "Tap to skip" : "Click to skip";
-    text("tip", tip);
+    text("tip", g.bot ? "" : tip);
     let danger = g.units.find(
       (o) =>
         o.state === "wind" &&
         Math.abs(diff(atan2(o.x - h.x, o.z - h.z), i.angle)) > pi * 0.38,
     );
-    if (danger && !g.counter)
+    if (!g.bot && danger && !g.counter)
       text(
         "tip",
         diff(atan2(danger.x - h.x, danger.z - h.z), i.angle) < 0

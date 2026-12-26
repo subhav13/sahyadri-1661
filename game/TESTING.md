@@ -1,5 +1,39 @@
 # Release observations
 
+## Browser release
+
+[Launch the public game](https://sahyadri-1661-umberkhind.codesm.chatgpt.site/) or [jump straight into a battle](https://sahyadri-1661-umberkhind.codesm.chatgpt.site/?watch=1). No sign-in needed. The hosted page, three query variants and all 42 other files matched the deployed build byte for byte. Fresh Chromium sessions completed the following checks on the public release.
+
+| Renderer | Viewport | Check |
+| --- | --- | --- |
+| Fast view, GPU and WebGL disabled | 1152 × 648 | Start in Watch battle, take over with Enter, move, shove, strike, pause and resume |
+| Fast view, touch emulation | 844 × 390 | Tap Watch battle, take over, shove, strike, pause, resume, return to the menu, start the campaign and skip to cairn defence |
+| WebGL 2 Low, SwiftShader | 1152 × 648 | Live battle and keyboard takeover with 45 active enemies, movement, shove, strike, pause and resume |
+
+The public Fast view benchmark used requestAnimationFrame timestamps on a shared CPU host with GPU and WebGL disabled. The live AI fought through 161 frame intervals in 11.02 seconds, averaging 14.61 FPS. The subsequent takeover, movement, strike, pause and resume passed. An earlier 11.02-second sample after manual takeover averaged 25.96 FPS. The subsequent pause assertion timed out in that run. The benchmark now samples the battle before takeover so a fallen officer cannot cut the test short. Both samples exclude loading and screenshot time.
+
+A standalone, CPU-only Hold the pass sample averaged 23.3 FPS over 11 seconds at 1152 × 648. The fallback draws at most 1040 × 680 internally and retains 140 active enemies. The earlier software WebGL baseline averaged 1.18 FPS at the same viewport with 45 active enemies. These views differ in rendering technique, scene detail and population. The results do not measure physical phone or GPU performance.
+
+A forced Medium WebGL test at 1152 × 648 drew the crowd but hit a 60-second screenshot timeout on SwiftShader. A separate 640 × 360 fixed-clock test captured three Medium frames in 49.6 seconds. The 3D path needs hardware acceleration for real-time play. The title artwork is a separate illustration. Neither the playable browser game nor its captures run Unreal Engine.
+
+The [WebGL Low clip](../docs/images/WebGL.mp4) and [Fast view clip](../docs/images/Fast.mp4) each contain 180 consecutive browser captures at 1280 × 720. At five seconds the harness presses Enter, moves forward, shoves and attacks. The capture clock advances 50 ms between frames while the simulation steps at 60 Hz. Playback at 20 FPS is independent of render speed. Game audio was scheduled on the same capture clock. The WebGL recording predates the addition of Fast view. The Fast view recording uses the released game. Neither clip uses the menu illustration as gameplay.
+
+The simulation suite passed all ten campaign seeds. The 6,612-step reference replay reached surrender with 36,127 points. The tests also check health, score and clock continuity across takeover, protection of personal records and recovery of 3D detail after a slow interval.
+
+### Reproduce
+
+Run from game/ after npm ci. The browser checks require Python Playwright with Chromium. Use --chromium to select a local executable. Without --live the script reads the single-file export into an isolated document and rejects any outgoing HTTP request.
+
+```sh
+npm test
+npm run replay
+npm run offline
+python3 scripts/browser_checks.py --mode cpu --touch
+python3 scripts/browser_checks.py --live --mode cpu --measure
+python3 scripts/browser_checks.py --live --mode cpu --touch
+python3 scripts/browser_checks.py --live --mode low --software
+```
+
 ## Pass at Dawn
 
 See [the current validation notes](../docs/DAWN.md). The following observations describe earlier baselines.

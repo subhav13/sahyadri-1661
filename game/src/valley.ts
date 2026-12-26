@@ -1,15 +1,8 @@
 import * as T from "three";
-import cliff from "./assets/Cliff.mesh?url&inline";
-import fern from "./assets/Fern.mesh?url&inline";
-import grass from "./assets/Grass.mesh?url&inline";
-import log from "./assets/Trunk.mesh?url&inline";
-import stone from "./assets/Stone.mesh?url&inline";
+import { mesh } from "./meshes";
 import { atmosphere } from "./light";
-function scan(encoded: string) {
-  const src = atob(encoded.split(",")[1]),
-    raw = new Uint8Array(src.length);
-  for (let j = 0; j < src.length; j++) raw[j] = src.charCodeAt(j);
-  const a = new T.InterleavedBuffer(new Float32Array(raw.buffer), 8),
+function scan(id: Parameters<typeof mesh>[0]) {
+  const a = new T.InterleavedBuffer(new Float32Array(mesh(id)), 8),
     g = new T.BufferGeometry();
   g.setAttribute("position", new T.InterleavedBufferAttribute(a, 3, 0));
   g.setAttribute("normal", new T.InterleavedBufferAttribute(a, 3, 3));
@@ -75,11 +68,11 @@ export function valley(scene: T.Scene, low: boolean, random: () => number) {
       );
     };
   }
-  const basalt = field(scan(cliff), "./Cliff.webp", 0x9b9289, 28, 67);
-  const fernBed = field(scan(fern), "./Fern.webp", 0xcac280, 100, 29);
-  const bunch = field(scan(grass), "./Grass.webp", 0xffd08c, 250, 25);
-  const wood = field(scan(log), "./Trunk.webp", 0xbfa278, 12, 36);
-  const rocks = field(scan(stone), "./Stone.webp", 0xaca382, 60, 35);
+  const basalt = field(scan("cliff"), "./Cliff.webp", 0x9b9289, 28, 67);
+  const fernBed = field(scan("fern"), "./Fern.webp", 0xcac280, 100, 29);
+  const bunch = field(scan("grass"), "./Grass.webp", 0xffd08c, 250, 25);
+  const wood = field(scan("log"), "./Trunk.webp", 0xbfa278, 12, 36);
+  const rocks = field(scan("stone"), "./Stone.webp", 0xaca382, 60, 35);
   const trees = [
     field(
       new T.PlaneGeometry(0.875, 1),

@@ -13,7 +13,7 @@
   <body>
     <div id="vignette"></div>
     <div id="flash"></div>
-    <main id="front">
+    <main id="front" style="--dawn: url(&quot;./ambush.webp&quot;)">
       <svg width="0" height="0" aria-hidden="true" style="position: absolute">
         <filter id="patina" x="0%" y="0%" width="100%" height="100%">
           <feTurbulence
@@ -55,19 +55,25 @@
         </svg>
         <h1>SAHYADRI</h1>
         <div class="date"><i></i>1661<i></i></div>
-        <nav>
+        <div id="arrival" role="status">
+          <span>Preparing the pass</span><progress max="1" value="0"></progress>
+        </div>
+        <nav hidden>
           <button id="campaign" class="picked">Begin campaign</button>
           <button id="hold">Hold the pass <small>90s</small></button>
+          <button id="watch">Watch battle <small>Live</small></button>
         </nav>
-        <div class="tools">
+        <div class="tools" hidden>
           <button id="history">History</button><span>◆</span
           ><button id="how">Controls</button><span>◆</span
           ><button id="options">Settings</button>
         </div>
       </div>
+      <button id="renderer" hidden></button>
       <footer><span>Western Ghats</span> <em>◆</em> Umberkhind</footer>
     </main>
     <section id="hud" hidden>
+      <button id="takeover" hidden>Take control <kbd>Enter</kbd></button>
       <div id="mark" hidden></div>
       <div id="objective"></div>
       <div id="banner"></div>
@@ -106,7 +112,7 @@
       </div>
     </section>
     <div id="modal" hidden><article id="panel"></article></div>
-    <button id="mute" aria-label="Toggle sound"></button>
+    <button hidden id="mute" aria-label="Toggle sound"></button>
     <pre id="debug"></pre>
     <div id="rotate">Rotate to landscape to play</div>
     <script type="module" src="./src/main.ts"></script>

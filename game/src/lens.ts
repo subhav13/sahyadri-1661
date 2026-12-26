@@ -73,7 +73,8 @@ export class Lens {
   }`,
   });
   private quad = new T.Mesh(new T.PlaneGeometry(2, 2), this.grade);
-  constructor() {
+  constructor(samples = 4) {
+    this.raw.samples = samples;
     this.raw.depthTexture = this.uniforms.depthMap.value;
     this.scene.add(this.quad);
     this.quad.frustumCulled = false;

@@ -2,6 +2,16 @@
 
 An original third-person battle in a forest pass at dawn. Close the western exit, break three standards and force the column to surrender. Inspired by the Battle of Umberkhind. The player is a fictional Maratha officer.
 
+**[Play in your browser](https://sahyadri-1661-umberkhind.codesm.chatgpt.site/)** · [Join a live battle](https://sahyadri-1661-umberkhind.codesm.chatgpt.site/?watch=1) · [Fast view](https://sahyadri-1661-umberkhind.codesm.chatgpt.site/?q=fast) · [Controls](game/README.md#play)
+
+Start with **Watch battle** and use Enter or **Take control** to step in. Press Q to open a shield and hold J to strike. Turn phones sideways. For a personal best, start **Hold the pass** yourself.
+
+[3D gameplay](docs/images/WebGL.mp4) · [Fast view gameplay](docs/images/Fast.mp4) · [Browser test results](game/TESTING.md#browser-release)
+
+Both clips show the running browser game with a fixed capture clock. Fast view uses projected scenery and animated sprites on machines without accelerated WebGL. The three-stage campaign and the 90-second challenge share the same rules across renderers.
+
+## Other builds
+
 ![Godot title screen rendered in the game](docs/images/Godot-title.png)
 
 **[Watch the 10-second Godot fight](docs/images/FirstLight.mp4)** · [Play or build](Godot/README.md) · [Blender Cycles character study](Blender/Dawn.png) · [See the playable WebGL opening](docs/images/DawnWeb.jpg) and [the low preset in combat](docs/images/HoldWeb.jpg). The Unreal build still needs an editor run.
@@ -14,7 +24,7 @@ An original third-person battle in a forest pass at dawn. Close the western exit
 |---|---|
 | [Godot](Godot) | Standalone native game. A 90-second fight with 112 opponents, shield counters, captain morale, a live demo and original sound effects. |
 | [Unreal](Unreal) | UE 5.5 C++ survival prototype. Includes project, native source, editor Python level builder, four skeletal FBXs, six environment FBXs, trees, textures and animation metadata. Needs compilation and editor testing. |
-| [game](game) | Complete, playable TypeScript/WebGL campaign and score mode. Its combat, rules, UI and replay are the references for the native version. |
+| [game](game) | TypeScript campaign and score mode with WebGL 2 and Canvas renderers. Its combat, rules, UI and replay are the references for the native version. |
 | [Blender](Blender) | Open [Dawn.blend](Blender/Dawn.blend) for the revised cast. The older Rig and Cast scenes remain as editable sources and comparisons. |
 | [game/art](game/art) | Procedural character, scene and export scripts. They can overwrite generated outputs. Run on a work branch or scratch checkout. |
 | [tools](tools) | Asset verification, Blender/FBX round trip, [standalone UE capture](Unreal/README.md#native-gameplay-capture) and matched-frame review. |

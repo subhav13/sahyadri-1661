@@ -1,27 +1,10 @@
 import portraits from "../art/landmarks.json";
-import liteOfficer from "./assets/OfficerLite.mesh?url&inline";
+
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
-import officer from "./assets/Officer.mesh?url&inline";
-import guard from "./assets/Guard.mesh?url&inline";
-import scout from "./assets/Scout.mesh?url&inline";
-import captain from "./assets/Captain.mesh?url&inline";
-// 16-byte local joint vertices packed by Blender. No runtime model fetches.
-export function costume(hero: boolean, style: number, lite = false) {
-  const raw = atob(
-    (hero
-      ? lite
-        ? liteOfficer
-        : officer
-      : style === 3
-        ? captain
-        : style === 4
-          ? scout
-          : guard
-    ).split(",")[1],
-  );
-  const b = new Uint8Array(raw.length);
-  for (let i = 0; i < b.length; i++) b[i] = raw.charCodeAt(i);
+// 16-byte local joint vertices packed by Blender.
+export function costume(hero: boolean, style: number, file: ArrayBuffer) {
+  const b = new Uint8Array(file);
   const d = new DataView(b.buffer),
     n = d.getUint32(0, true),
     geo = new T.BufferGeometry();

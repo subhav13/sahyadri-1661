@@ -10,11 +10,17 @@ Press **T** to track an opponent. Raise guard just before contact and strike the
 
 ## Play
 
-Use a current browser with WebGL 2 and hardware acceleration. Turn touch devices sideways. Select **Begin campaign**. Click or tap the opening to skip it. Shove the first shield with Q and follow with held strikes. Watch for the orange diamond above an attacker. Raise block in the final 180 ms for a parry.
+**[Launch the game](https://sahyadri-1661-umberkhind.codesm.chatgpt.site/)** · [Watch and take over](https://sahyadri-1661-umberkhind.codesm.chatgpt.site/?watch=1) · [Open Fast view](https://sahyadri-1661-umberkhind.codesm.chatgpt.site/?q=fast)
+
+On computers with WebGL 2 the game normally opens in 3D. On software graphics or without WebGL it uses Fast view. The title screen lets you change renderer where available. Fast view uses a perspective terrain texture, parallax trees, contact shadows and animated sprites. It retains the combat simulation, target indicators and control scheme. Desktop 3D and Fast view both simulate 140 active enemies. Mobile 3D uses 45 active enemies.
+
+Turn touch devices sideways. Select **Begin campaign**. Click or tap the opening to skip it. Shove the first shield with Q and follow with held strikes. Watch for the orange diamond above an attacker. Raise block in the final 180 ms for a parry.
 
 1. Defend the western cairn for 60 seconds. If 25 soldiers escape, retry the stage.
 2. Seek out the red standards along the pass. Defeat their officers in any order. Each returns 35 health and a volley and triggers a rout.
 3. Follow the captain marker. Shove his shield, manage the reinforcements and watch for the delayed third swing. The captain offers his sword in surrender.
+
+**Watch battle** starts a live round under AI control. Press Enter or tap **Take control** to take over with the same health, timer and score. Watching and taking over are unranked. Start the next round yourself to set a personal best.
 
 **Hold the pass** lasts 90 seconds. Keep the chain alive for a multiplier up to 6×. Each new wave brings health and another volley. Enter restarts immediately. The best score and preferences stay in local storage when available.
 
@@ -45,11 +51,13 @@ npm run build
 npm run dev
 ```
 
-Serve the contents of **dist** on any static HTTPS host. No server-side logic or external asset calls are required. For a local single HTML file, run **npm run offline** with Python 3 installed. Open **Sahyadri.html** in a WebGL 2 browser. Local storage availability for file URLs varies.
+Serve the contents of **dist** on any static HTTPS host. No server-side logic or external asset calls are required. For a local single HTML file, run **npm run offline** with Python 3 installed. Open **Sahyadri.html** in a current browser. Local storage availability for file URLs varies.
 
 | Query | Effect |
 | --- | --- |
-| ?debug=1 | Frame timing, draw count, active slots, LOD scaling and strike radius |
+| ?watch=1 | Watch a live battle and take over with Enter or a tap |
+| ?q=fast | Canvas renderer with 140 active enemies, even without WebGL |
+| ?debug=1 | FPS and active slots. WebGL also shows draw calls, detail, resolution and strike radius |
 | ?q=low | Lower resolution and 45 active slots with up to 250 background soldiers |
 | ?q=med | 140 active slots and up to 900 background soldiers at normal resolution |
 | ?q=high | Desktop budget with higher pixel density where supported |
@@ -58,7 +66,11 @@ Serve the contents of **dist** on any static HTTPS host. No server-side logic or
 | ?hold=1 | Start score mode immediately |
 | ?skip=1 | Start the defence immediately |
 
-The game scales rendering load according to measured frame time. On Low, SwiftShader and llvmpipe use the 17,110-triangle officer, a simpler character shader and a scenery cache. This remains slow on the test machine. Asset provenance and animation mapping are in CREDITS.md and ANIMATIONS.md. The sampled motion and adapted head are checked in. Their optional extraction scripts require the original CC0 files. Use scripts/sample.mjs with the two Standard animation GLBs and scripts/head.py with the male base glTF and NumPy.
+The WebGL renderer adjusts pixel density and detail using measured frame time. It downloads one officer mesh per launch. Device selection happens before mesh requests. Fast view downloads only its own sprite sheets and scenery. The single-file build embeds both.
+
+To regenerate the four sprite sheets and frame map after a rig change, run `node_modules/.bin/tsx scripts/bake-fast.ts "$(mktemp -d)"` from this directory on Linux with a C++17 compiler and libwebp.so.7. This overwrites the generated Pass images and src/fast.json. Check the images before updating the asset index. Normal builds use the committed files.
+
+When explicitly forced to run WebGL with `?q=low`, SwiftShader and llvmpipe use the 17,110-triangle officer, a simpler character shader and a scenery cache. This remains slow on the test machine. Asset provenance and animation mapping are in CREDITS.md and ANIMATIONS.md. The sampled motion and adapted head are checked in. Their optional extraction scripts require the original CC0 files. Use scripts/sample.mjs with the two Standard animation GLBs and scripts/head.py with the male base glTF and NumPy.
 
 ## Structure
 

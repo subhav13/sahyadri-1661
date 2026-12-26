@@ -28,6 +28,14 @@ export class Game extends Battle {
   boss?: Body;
   allies: Body[] = [];
   bot = false;
+  assisted = false;
+  takeControl() {
+    if (!this.bot || this.paused || this.status !== "play") return;
+    this.bot = false;
+    this.input.clear();
+    this.input.used.clear();
+    this.assisted = true;
+  }
   count = 140;
   startTime = 0;
   checkpoint = [0, 0, 0, 0, 0, 0, 60];
@@ -38,6 +46,9 @@ export class Game extends Battle {
     return this.seed / 2147483647;
   }
   start(mode = "story", skip = false) {
+    this.assisted = this.bot;
+    this.input.clear();
+    this.input.used.clear();
     this.mode = mode;
     this.coordinatePairs = mode === "hold";
     this.paused = false;
@@ -193,7 +204,12 @@ export class Game extends Battle {
     this.status = win ? "win" : "loss";
     this.endTime = 0;
     this.event(this.status, this.h);
-    if (this.mode === "hold" && this.score > this.best) {
+    if (
+      !this.bot &&
+      !this.assisted &&
+      this.mode === "hold" &&
+      this.score > this.best
+    ) {
       this.best = this.score;
       save("best", String(this.best));
     }

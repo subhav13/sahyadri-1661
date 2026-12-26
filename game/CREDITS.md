@@ -50,3 +50,7 @@ The four facial surfaces derive from the project's existing OfficerFace and Colu
 ## Godot build
 
 The game uses [Godot Engine](https://godotengine.org/license/) and [godot-cpp](https://github.com/godotengine/godot-cpp), both MIT licensed. The [Cinzel typeface](https://github.com/NDISCOVER/Cinzel) is distributed with its [SIL Open Font License](../Godot/game/type/OFL.txt). The five original forest and combat effects in Godot/game/sound were generated for this project with OpenAI Sound and trimmed and levelled for the encounter. No songs or samples from commercial games are included.
+
+## Fast view
+
+PassOfficer, PassCaptain, PassGuard and PassScout are eight-direction sprite sheets rasterised from the game's own skinned meshes, equipment and 18 animation clips. The fast renderer also reuses the trail and two tree textures. See scripts/bake-fast.ts and scripts/bake-fast.cpp for the offline renderer and src/fast.json for the frame map.

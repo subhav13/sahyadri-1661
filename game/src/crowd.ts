@@ -1,3 +1,4 @@
+import { mesh } from "./meshes";
 import { costume } from "./characters";
 
 import { mist, surface } from "./light";
@@ -272,7 +273,19 @@ export class Batch {
     const geo = new T.InstancedBufferGeometry();
     const source =
       level === 0 || level > 2
-        ? costume(hero, level, lite)
+        ? costume(
+            hero,
+            level,
+            mesh(
+              hero
+                ? "officer"
+                : level === 3
+                  ? "captain"
+                  : level === 4
+                    ? "scout"
+                    : "guard",
+            ),
+          )
         : distantGuard(level);
     if (!source.attributes.surface)
       source.setAttribute(
@@ -328,7 +341,11 @@ export class Batch {
  gloss=surface.x;rough=surface.y;ao=surface.z;materialId=surface.w;
  #endif
  int j=int(part.w)*4,i=int(meta.x);
+ #if DETAILED == 0
+ mat4 b=bone(j,int(meta.x+.5));
+ #else
  mat4 b=bone(j,i)*(1.-fract(meta.x))+bone(j,i+1)*fract(meta.x);
+ #endif
  #if DETAILED == 1
  if(motion.y>0. && part.w!=12.){
   mat4 old=bone(j,int(motion.x));
@@ -581,14 +598,23 @@ ${mist}
   flush() {
     (this.mesh.geometry as T.InstancedBufferGeometry).instanceCount =
       this.count;
-    this.data.needsUpdate = this.misc.needsUpdate = true;
-    this.performance.needsUpdate = true;
+    this.mesh.visible = this.count > 0;
+    if (!this.count) return;
+    for (const buffer of [this.data, this.misc, this.performance]) {
+      buffer.clearUpdateRanges();
+      buffer.addUpdateRange(0, this.count * 4);
+      buffer.needsUpdate = true;
+    }
     this.count = 0;
   }
 }
 export class Army {
   rows: Body[] = [];
   levels: Batch[];
+  private clip = new T.Frustum();
+  private screen = new T.Matrix4();
+  private bounds = new T.Sphere(new T.Vector3(), 2.35);
+  visible = 0;
   ratio = 1;
   constructor(
     scene: T.Scene,
@@ -619,6 +645,10 @@ export class Army {
     stage = 1,
     time = 0,
   ) {
+    c.updateMatrixWorld();
+    this.screen.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+    this.clip.setFromProjectionMatrix(this.screen);
+    this.visible = 0;
     let cx = c.position.x - h.x,
       cz = -c.position.z - h.z,
       dist = Math.hypot(cx, cz);
@@ -631,6 +661,9 @@ export class Army {
         (depth > 0 && Math.abs(x * cz - z * cx) / dist < 1.26)
       )
         return;
+      this.bounds.center.set(b.x, b.y + 1, -b.z);
+      if (!this.clip.intersectsSphere(this.bounds)) return;
+      this.visible++;
       let d = (x * x + z * z) / (this.ratio * this.ratio);
       const near = x * x + z * z < (this.lite ? 9 : 18) || d < 64;
       const leader = b.kind === 3 || b.kind === 4;
