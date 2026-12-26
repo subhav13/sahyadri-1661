@@ -126,6 +126,7 @@ def landscape(mesh, pos, yaw, scale, surface=None):
             c.set_material(i, surface)
     a.set_actor_scale3d(V(*scale))
     c.set_mobility(ue.ComponentMobility.STATIC)
+    return a
 
 
 def build():
@@ -147,7 +148,7 @@ def build():
         if name.endswith('Face'):
             surfaces[key(name)] = material(name, None, metal, rough)
             continue
-        detail = 'Metal' if metal > .5 else 'Hide' if 'hide' in name else None if name in ('Skin','Hair') else 'Cotton'
+        detail = 'Metal' if metal > .5 else 'Hide' if 'hide' in name else None if name.startswith(('Skin','Hair','Eye','Iris','Pupil')) else 'Cotton'
         surfaces[key(name)] = material(name, rgb, metal, rough, detail)
     scans = {}
     for n in ('Cliff', 'Stone', 'Trunk', 'Grass', 'Fern'):
@@ -160,6 +161,12 @@ def build():
         configure(settings, enabled=True)
         configure(mesh, nanite_settings=settings)
         trees.append(mesh)
+    for sound in sorted((src / 'Audio').glob('*.wav')):
+        ingest('Audio/' + sound.name, 'Audio/' + sound.stem, ue.SoundWave)
+
+    props = {n: ingest(n + '.fbx', n, ue.StaticMesh, 'scan') for n in ('Standard', 'Matchlock', 'Cart')}
+    water = material('Crossing', (.075, .116, .119), rough=.18)
+    timber = material('Timber', (.135, .058, .024), rough=.72, detail='Trunk')
     assets.save_directory(root)
     if not levels.new_level(level):
         raise RuntimeError('Cannot create ' + level)
@@ -172,35 +179,59 @@ def build():
         c.set_collision_enabled(ue.CollisionEnabled.NO_COLLISION)
         configure(a, tags=[ue.Name(name), ue.Name(track.get_path_name())])
         for i, slot in enumerate(c.get_material_slot_names()):
-            surface = surfaces.get(key(slot))
+            surface = surfaces.get(key(re.sub(r'_skin[0-9]+$', '', str(slot), flags=re.I)))
             if surface:
                 c.set_material(i, surface)
             else:
-                ue.log_warning('Unmatched material ' + str(slot))
+                raise RuntimeError('Unmatched material ' + name + ': ' + str(slot))
     unit('Officer', (0, 0, 1), 0)
     spawn(ue.PlayerStart, (-365, 0, 138))
-    for j in range(16):
+    for j in range(21):
         for k in range(7):
             role = 'Captain' if k == 3 and j % 5 == 0 else 'Scout' if (j+k) % 3 == 1 else 'Guard'
             unit(role, (755+j*171+uniform(-34,34), (k-3)*119+uniform(-22,22), 1), 180)
-    landscape(assets.load_asset('/Engine/BasicShapes/Cube.Cube'), (2050,0,-50), 0, (66,30,1), trail)
+    cube = assets.load_asset('/Engine/BasicShapes/Cube.Cube')
+    for i in range(4):
+        landscape(cube, (1500+i*5000,0,-50), 0, (50,30,1), trail)
+    landscape(cube, (4400,0,-4), 0, (6,19,.13), water)
+    for name, count, surface in [('Standard', 3, surfaces['maddersilk']),
+                                 ('Truce', 1, surfaces['ivorytrim']), ('Matchlock', 10, timber)]:
+        for i in range(count):
+            obj = landscape(props['Standard' if name == 'Truce' else name], (0,0,-900), 0, (1,1,1), surface)
+            obj.static_mesh_component.set_mobility(ue.ComponentMobility.MOVABLE)
+            obj.static_mesh_component.set_collision_enabled(ue.CollisionEnabled.NO_COLLISION)
+            configure(obj, tags=[ue.Name(name)])
+    # Match the four sight and movement blockers in Rules/Battle.h.
+    for x, y, radius in [(4100,200,150), (8000,400,140), (8200,300,110), (12100,-300,210)]:
+        if x == 8000:
+            obj = landscape(props['Cart'], (x,y,0), 32, (1.12,1.12,1.12), timber)
+        else:
+            rock, surface = scans['Stone']
+            span = rock.get_bounds().box_extent
+            obj = landscape(rock, (x,y,0), 0, (radius/span.x,radius/span.y,150/span.z), surface)
+        proxy = landscape(cube, (x,y,78), 0, (radius*.014,radius*.014,1.56))
+        proxy.set_actor_hidden_in_game(True)
+        proxy.static_mesh_component.set_cast_shadow(False)
     def patch(label, x, y, z, s, yaw=None):
         mesh, surface = scans[label]
         landscape(mesh, (x,y,z), uniform(-180,180) if yaw is None else yaw,
                   s if isinstance(s,tuple) else (s,s,s), surface)
     for side in (-1,1):
-        for j in range(12):
-            patch('Cliff', j*550-870, side*1350, -50, (1.8,1.45,uniform(2.3,4.7)), 90*side+uniform(-18,18))
-        for j in range(34):
+        boundary = landscape(cube, (9000,side*935,200), 0, (200,1,6))
+        boundary.set_actor_hidden_in_game(True)
+        boundary.static_mesh_component.set_cast_shadow(False)
+        for j in range(40):
+            patch('Cliff', j*550-870, side*1830, -50, (1.8,1.45,uniform(2.3,4.7)), 90*side+uniform(-18,18))
+        for j in range(111):
             h = uniform(2.25,4.5)
-            landscape(trees[j%2], (j*182-810,side*uniform(760,1250),-35),uniform(-180,180),(h*.8,h*.8,h))
-        for j in range(42):
-            patch('Stone',uniform(-650,5000),side*uniform(663,910),-18,uniform(.21,.86))
-        for j in range(6):
-            patch('Trunk',j*895,side*758,21,1.1,uniform(-26,26))
-        for j in range(185):
-            patch('Fern',uniform(-630,4930),side*uniform(503,840),-3,uniform(.65,2))
-            patch('Grass',uniform(-630,4930),side*uniform(352,680),-2,uniform(.4,2.5))
+            landscape(trees[j%2], (j*182-810,side*uniform(1020,1540),-35),uniform(-180,180),(h*.8,h*.8,h))
+        for j in range(154):
+            patch('Stone',uniform(-650,18600),side*uniform(934,1180),-18,uniform(.21,.86))
+        for j in range(21):
+            patch('Trunk',j*895,side*1060,21,1.1,uniform(-26,26))
+        for j in range(450):
+            patch('Fern',uniform(-630,18500),side*uniform(804,1070),-3,uniform(.65,2))
+            patch('Grass',uniform(-630,18500),side*uniform(660,1040),-2,uniform(.4,2.5))
     spawn(ue.SkyAtmosphere, (0,0,0))
     sun = spawn(ue.DirectionalLight, (0,0,1200), 193, -14).get_component_by_class(ue.DirectionalLightComponent)
     sun.set_mobility(ue.ComponentMobility.MOVABLE)

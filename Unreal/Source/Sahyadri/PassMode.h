@@ -4,48 +4,63 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
+#include "Rules/Battle.h"
 #include "PassMode.generated.h"
 
 class ASkeletalMeshActor;
 class UCameraComponent;
+class UAnimSequence;
+class USoundWave;
 
-struct FPassFighter
+struct FPassModel
 {
-    ASkeletalMeshActor* Model = nullptr; // Level owns the placed actors.
-    FVector Place = FVector::ZeroVector;
-    float Yaw = 0, Telegraph = 0, Recover = 0, Stride = 0, Fall = 0;
-    float Stun = 0, Flank = 1;
-    bool bScout = false, bCaptain = false;
-    int32 HP = 2;
-    void Pose(int32 Clip, float Phase, float Facing) const;
+    ASkeletalMeshActor *Actor = nullptr;
+    UAnimSequence *Take = nullptr;
+    int32 Skin = -1;
+    void Pose(FirstLight::Point Point, double Yaw, int32 Clip, double Progress, float Offset, double Height = 0);
 };
 
 UCLASS()
 class SAHYADRI_API APassPawn : public APawn
 {
     GENERATED_BODY()
-public:
+  public:
     APassPawn();
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     FString Readout() const;
-private:
+    FirstLight::Session Run;
+    bool bReady = false, bDebug = false, bPaused = false, bLarge = false, bSteady = false;
+    int32 Best = 0;
+    float NoticeTime = 0;
+    FString Notice;
+
+  private:
     UPROPERTY() TObjectPtr<UCameraComponent> Eye;
-    FPassFighter Hero;
-    TArray<FPassFighter> Foes;
-    float Time = 0, Yaw = 0, Elevation = 12, Facing = -90;
-    float Recovery = 0, Duration = 0, Invulnerable = 0, Shake = 0, Power = 100;
-    float GuardTime = 0, NextCommit = 0, ParryNotice = 0;
-    bool bImpact = false, bReady = false;
-    int32 Action = 0, Score = 0, Chain = 0;
-    FVector Dash = FVector::ZeroVector;
+    UPROPERTY() TArray<TObjectPtr<UAnimSequence>> Takes;
+    UPROPERTY() TMap<FName, TObjectPtr<USoundWave>> Sounds;
+    FPassModel Hero;
+    TArray<FPassModel> Models;
+    TArray<ASkeletalMeshActor *> Sources;
+    TArray<AActor *> Standards;
+    TArray<AActor *> Matchlocks;
+    AActor *WhiteFlag = nullptr;
+    FirstLight::Input Pending;
+    double Accumulator = 0, Yaw = 0, Pitch = 12, Distance = 360, EndTime = 0;
+    float Kick = 0, Facing = -90;
+    bool bRelease = true;
+    void ResetInput();
+    void Present(float Dt);
+    void Sound(FName Name, FirstLight::Point Point, float Gain);
+    void Feedback(const FirstLight::Event &Event);
+    void Skin(int32 Index, int32 Style);
 };
 
 UCLASS()
 class SAHYADRI_API APassHUD : public AHUD
 {
     GENERATED_BODY()
-public:
+  public:
     virtual void DrawHUD() override;
 };
 
@@ -53,6 +68,6 @@ UCLASS()
 class SAHYADRI_API APassMode : public AGameModeBase
 {
     GENERATED_BODY()
-public:
+  public:
     APassMode();
 };
