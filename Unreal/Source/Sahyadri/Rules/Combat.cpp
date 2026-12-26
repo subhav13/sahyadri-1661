@@ -216,7 +216,7 @@ void Battle::release(int id)
     u.recovery = gun ? 140 : u.boss() ? 54 : 72;
     if (gun)
     {
-        if (!lane(id, u.lock))
+        if (!lane(id, u.p + axis * std::max((u.lock - u.p).length(), delta.dot(axis))))
         {
             u.plan(Intent::Relocate, u.p + axis.right() * 2, "lane crossed");
             emit(Cue::Hold, u.p, id);

@@ -1,6 +1,7 @@
 #include "Battle.h"
 #include "Pilot.h"
 #include <cassert>
+#include <chrono>
 #include <cstdio>
 using namespace FirstLight;
 static Battle lone(Role role = Role::Infantry, Point p = {1.5, 0})
@@ -129,6 +130,112 @@ static void tactics()
     g.damage(5, 160, {}, Cue::Hit);
     assert(g.stats.score == 1650);
 }
+static void campaign()
+{
+    Session s(Mode::Story);
+    s.tick({{}, 0, Action::Strike, false, false, true});
+    assert(s.game.hero.action == Action::Rest);
+    auto &g = s.game;
+    g.stats.escapes = 23;
+    g.units.back().p.x = -5;
+    s.tick({});
+    assert(g.stats.escapes == 24 && !g.finished());
+    g.spawn(Role::Runner, {-5, 0});
+    s.tick({});
+    assert(g.stage == Stage::Defeat);
+    s.retry();
+    assert(g.stats.escapes == 0 && g.stage == Stage::Defend);
+    g.elapsed = 3599;
+    s.tick({});
+    assert(g.stage == Stage::Standards);
+    g.hero.hp = 0;
+    s.tick({});
+    assert(g.stage == Stage::Defeat);
+    s.retry();
+    std::array<int, 3> order = {0, 1, 2};
+    do
+    {
+        Session route = s;
+        auto &b = route.game;
+        for (auto site : order)
+        {
+            b.hero.p = Sites[site];
+            b.damage(site * 7, 160, {}, Cue::Heavy);
+            route.tick({});
+        }
+        assert(b.flags == 3 && b.stage == Stage::Duel && b.units.size() == 1);
+        b.hero.hp = 0;
+        route.tick({});
+        route.retry();
+        assert(b.stage == Stage::Duel && b.units.front().hp == 500);
+        for (int hp : {336, 335, 161, 160})
+        {
+            b.units[0].hp = hp;
+            route.tick({});
+            route.tick({});
+            assert(b.phase == (hp > 335 ? 1 : hp > 160 ? 2 : 3));
+            assert(b.units.size() == (hp > 335 ? 1 : 7));
+        }
+        b.damage(0, 160, {}, Cue::Heavy);
+        route.tick({});
+        assert(b.stage == Stage::Victory && b.melee == 0 && b.guns == 0);
+        auto score = b.stats.score;
+        frames(b, 120, {{}, 0, Action::Sweep});
+        assert(b.stats.score == score && b.hero.hp == 100);
+    } while (std::next_permutation(order.begin(), order.end()));
+    puts("Escape boundary, checkpoints, all six standard orders and surrender passed");
+}
+
+static void replay(Mode mode, unsigned seed)
+{
+    Battle g(mode, seed);
+    std::vector<Input> tape;
+    while (!g.finished() && g.frame < 16000)
+    {
+        tape.push_back(pilot(g));
+        g.step(tape.back());
+        int guns = 0, melee = 0;
+        for (const auto &u : g.units)
+            if (u.wind)
+                (u.gun() ? guns : melee)++;
+        assert(guns == g.guns && guns <= 1 && melee == g.melee && melee <= 4);
+        for (int slot = 0; slot < 8; slot++)
+            if (g.slots[slot] >= 0)
+                assert(g.units[g.slots[slot]].slot == slot);
+    }
+    assert(g.stage == Stage::Victory);
+    Battle other(mode, seed);
+    for (auto cmd : tape)
+        other.step(cmd);
+    assert(g.stats.score == other.stats.score && g.hero.hp == other.hero.hp && g.stage == other.stage);
+    printf("mode %d seed %u frames %d clock %d HP %d score %d escapes %d parries %d\n", int(mode), seed,
+           g.frame, g.clock, g.hero.hp, g.stats.score, g.stats.escapes, g.stats.parries);
+}
+
+static void timing(int count)
+{
+    using Clock = std::chrono::steady_clock;
+    auto g = lone();
+    g.units.clear();
+    for (int i = 0; i < count; ++i)
+        g.spawn(i % 11 ? Role::Infantry : Role::Gunner, {2. + i / 14, double(i % 14 - 7)});
+    std::vector<double> times;
+    for (int i = 0; i < 1860; ++i)
+    {
+        g.hero.hp = 100;
+        auto start = Clock::now();
+        ++g.clock;
+        g.crowd();
+        auto end = Clock::now();
+        if (i >= 60)
+            times.push_back(std::chrono::duration<double, std::micro>(end - start).count());
+        g.events.clear();
+    }
+    std::sort(times.begin(), times.end());
+    printf("%d soldiers, crowd only, 1800 ticks in us: median %.2f p95 %.2f max %.2f\n", count, times[900],
+           times[1710], times.back());
+}
+
 int main()
 {
     combat();
@@ -146,4 +253,10 @@ int main()
         assert(seen[int(cue)]);
     assert(drill.clock == 1800 && drill.stage == Stage::Victory);
     puts("30 second drill passed");
+    campaign();
+    for (auto mode : {Mode::Drill, Mode::Story, Mode::Score})
+        for (unsigned seed = 1; seed <= 10; ++seed)
+            replay(mode, seed);
+    for (int count : {30, 60, 100, 140})
+        timing(count);
 }
