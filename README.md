@@ -10,9 +10,9 @@ An original third-person battle in a forest pass at dawn. Close the western exit
 
 | Path | Status |
 |---|---|
-| [Unreal](Unreal) | UE 5.5 C++ survival prototype. Includes project, native source, editor Python level builder, four skeletal FBXs, five environment FBXs, trees, textures and animation metadata. Needs compilation and editor testing. |
+| [Unreal](Unreal) | UE 5.5 project source and editor level builder for the drill, campaign and score mode. Includes character and environment FBXs, trees, textures and original audio. UE compilation and editor testing are pending. |
 | [game](game) | Complete, playable TypeScript/WebGL campaign and score mode. Its combat, rules, UI and replay are the references for the native version. |
-| [Blender](Blender) | Two packed Blender 4.3 character scenes. Use the Rig file for editing and the Cast file for studio lighting and composition. |
+| [Blender](Blender) | Three packed Blender 4.3 character scenes. Edit the revised cast in FirstLight. The Rig and Cast files preserve the baseline for comparison. |
 | [game/art](game/art) | Procedural character, scene and export scripts. They can overwrite generated outputs. Run on a work branch or scratch checkout. |
 | [tools](tools) | Asset verification, Blender/FBX round trip and matched-frame review. |
 | [docs](docs) | Gameplay specification, shot list, tests and labelled visual references. |
@@ -47,7 +47,11 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/ch
 
 Use Windows, Unreal Engine 5.5, Visual Studio 2022 with Game development with C++, a Windows SDK and a DX12 SM6 GPU. Follow [Unreal/README.md](Unreal/README.md). The first step is to build **SahyadriEditor**. The map is generated inside the editor from **Unreal/Content/Python/build_pass.py**. Opening the project initially shows Entry. The target native map is **/Game/Pass/FirstLight**. The repository does not include the engine, a prebuilt executable or a prebuilt .umap.
 
-For orientation, the prototype currently binds Q to sweep, R to restart and T to rotate the imported model offset. The target web controls are documented in [the porting guide](docs/DESIGN.md). The earlier web release and the new engine project have different scope. Use [the evidence checklist](docs/REVIEW.md) to report progress.
+Use 1, 2 and 3 for the drill, campaign and score mode. Q shoves, F sweeps, E calls a volley, R triggers Patta Storm and T focuses a target. See [UE controls and packaging](Unreal/README.md).
+
+## Run the portable First Light preview
+
+Run `tools/field/test.sh` for the C++ rule tests and CPU timings. With Emscripten 3.1.74 activated, run `tools/field/build.sh` and open `output/FirstLight.html`. The standalone HTML uses the native project's C++ rule code with a top-down Canvas view. See the [First Light QA log](docs/FIRST-LIGHT.md) for the capture commands, timings and remaining native checks.
 
 ## Contributing and rights
 
@@ -57,4 +61,4 @@ Original code and associated documentation use the [MIT license](LICENSE). Third
 
 ## Reproducing the asset check
 
-The 91 source assets are listed in [tools/assets.json](tools/assets.json) with SHA-256 hashes. When intentionally replacing an asset, verify its licence, review its file path and credit, then run `python tools/index_assets.py`. Inspect the diff before committing. The index covers the two Blender scenes, Unreal imports, browser textures, browser meshes and source motion and head data. Do not regenerate the index to silence a missing-file error.
+The source assets are listed in [tools/assets.json](tools/assets.json) with SHA-256 hashes. When intentionally replacing an asset, verify its licence, review its file path and credit, then run `python tools/index_assets.py`. Inspect the diff before committing. The index covers the Blender scenes, Unreal imports, browser textures, browser meshes and source motion and head data. Do not regenerate the index to silence a missing-file error.

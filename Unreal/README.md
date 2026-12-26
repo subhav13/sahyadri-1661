@@ -1,20 +1,45 @@
-# First Light • Unreal Engine 5.5
+# First Light · Unreal Engine 5.5
 
-Native C++ survival prototype for a Windows PC with UE 5.5, Visual Studio 2022 Game development with C++, a current Windows SDK and a DX12 Shader Model 6 GPU. The import uses Unreal's editor Python. No paid packs, downloads at runtime or third-party plugins are required.
+The project contains the drill, story, and 90-second Hold the Pass mode. Unreal and the portable preview use the same C++ simulation at 60 Hz. The Unreal source targets Windows, Visual Studio 2022 with Game development with C++, a Windows SDK, and a DX12 Shader Model 6 GPU. See the [QA log](../docs/FIRST-LIGHT.md) for the checks run on Linux.
 
-## Opening the pass
+## Build, import and play
 
-1. Extract the entire folder, including Import, to a short local path. Right-click Sahyadri.uproject, generate Visual Studio project files and build **SahyadriEditor** in Development Editor / Win64. Open the project and let shaders compile.
-2. Start in the empty Entry map. Save other work first. Use **Tools → Execute Python Script** and choose **Content/Python/build_pass.py**. Alternatively enter `py "C:/path/to/Unreal/Content/Python/build_pass.py"` in the Output Log console. Allow the first tree import and Nanite build to finish. Leave the FBX Interchange flag disabled as configured.
-3. The script creates **/Game/Pass/FirstLight**, opens it and saves it. Wait for the "FirstLight saved" log message, then press Play and click in the viewport. In subsequent sessions, open FirstLight in the Content Browser. The editor starts on Entry so the initial project can load before the generated map exists.
-4. Survive 90 seconds or clear 112 soldiers. Move with WASD and aim with the mouse. Hold left click to alternate cuts. Hold right click to defend the front. Raise guard in the last 180 ms of a cut, then strike the staggered attacker to counter. Scouts circle held guards. Captains have more armour and hit harder. A raised blade locks the attack direction, so a sideways dodge can clear it. Q sweeps a crowd. Space dodges. Both consume stamina. R restarts. T rotates the mesh offset in 90° steps if your importer uses different axes.
+Work from a clean checkout so an existing level builder run cannot supply cached versions of the character imports. Use a short checkout path. In PowerShell from the repository root, adjust the UE install path and build the editor target.
 
-The level builder avoids overwriting an existing FirstLight map. If interrupted, check the Output Log. Rename a partially generated map before rerunning. It reuses existing imports by folder. For a completely clean import, extract into a fresh directory.
+```powershell
+$ue = "C:\Program Files\Epic Games\UE_5.5"
+$project = (Resolve-Path "Unreal\Sahyadri.uproject").Path
+& "$ue\Engine\Build\BatchFiles\Build.bat" SahyadriEditor Win64 Development "-Project=$project" -WaitMutex
+if ($LASTEXITCODE -ne 0) { throw "SahyadriEditor build failed" }
+& "$ue\Engine\Binaries\Win64\UnrealEditor.exe" $project
+```
 
-## Scope and validation
+The editor opens Entry. Use **Tools → Execute Python Script**, choose **Unreal/Content/Python/build_pass.py**, and wait for **FirstLight saved** in the Output Log. Keep the legacy FBX importer enabled via the supplied configuration. The script opens **/Game/Pass/FirstLight**. Wait for shaders and assets to finish building, press **Play**, and click the viewport. Inspect the Output Log for import errors and check that the project is running **First Light** and shows the drill HUD.
 
-The web campaign has its own renderer and simulation. This project implements the survival encounter in C++ with its own movement, three enemy roles, separation, stagger, guard, attack timing, camera and HUD. It has no browser UI, audio or campaign progression. The ground is a tiled combat surface. Movement uses play bounds, with possible camera clipping near scenery.
+If the script is interrupted, preserve the existing map and rename it before rebuilding. The builder reuses imports by folder. For revised FBXs and material slots, use a separate checkout with a fresh generated Content directory. Keep the actor tags and asset paths when editing the generated level.
 
-The four character FBXs contain 16 bones each and a 432-frame take at 24 fps. Import/manifest.json lists the 18 consecutive clips, each 24 frames. The map pairs each skeletal actor with its take through actor tags. Keep the tags and /Game/Pass asset paths intact. The packaged game configuration cooks the generated folder.
+| Input | Action |
+|---|---|
+| 1 / 2 / 3 | Drill / Campaign / Hold the Pass |
+| WASD, mouse | Move and aim |
+| LMB or J | Strike chain |
+| RMB or K | Hold guard, or raise it just before contact to parry |
+| Q / F / Space | Shield shove / sweep / dodge |
+| E / R | Volley / Patta Storm |
+| T or middle mouse | Focus |
+| Enter | Skip opening, restart, or retry a campaign checkpoint after defeat |
+| P or Esc | Pause |
+| F3 / F4 / F5 | Tactical overlay / reduced camera motion / large text |
+| F8 (Development) | Rotate mesh facing offset by 90° for import diagnosis |
 
-The source machine had Blender and no Unreal Editor. Blender reimport and Python syntax checks were performed. UBT compilation, asset import in Unreal, shader compilation, gameplay and device performance need validation on an Unreal workstation. This is source, without a precompiled executable or pregenerated .umap.
+## Package and capture
+
+After the editor build and import pass, exit the editor and run in the same PowerShell session.
+
+```powershell
+$archive = Join-Path (Get-Location) "output\Win64"
+& "$ue\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -noP4 -platform=Win64 -clientconfig=Development -build -cook -stage -pak -archive "-archivedirectory=$archive" -map=/Game/Pass/FirstLight -unattended
+if ($LASTEXITCODE -ne 0) { throw "Win64 packaging failed" }
+```
+
+Launch the staged executable with `-trace=default,cpu,gpu,frame,bookmark -tracefile=FirstLight.utrace`. Re-run the drill and campaign from the shipped map, check all 18 clips for facing and contact, and verify the tagged actors, prop alignment, opening and end sequences, audio, and checkpoint retry. Record one unbroken drill, repeat the shots in the [review checklist](../docs/REVIEW.md), and inspect game thread, animation, render thread and GPU timings in Unreal Insights at 30, 60, 100 and 140 active soldiers. Record GPU, driver, resolution, and scalability settings alongside the trace.
