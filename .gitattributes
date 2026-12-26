@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.blend binary
+*.fbx binary
+*.bin binary
+*.mesh binary
+*.webp binary
+*.png binary
+*.jpg binary
+*.uasset binary
+*.umap binary

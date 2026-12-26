@@ -1,0 +1,24 @@
+# UE project output. Keep authored Content, maps, configuration and imports.
+**/Binaries/
+**/DerivedDataCache/
+**/Intermediate/
+**/Saved/
+**/.vs/
+**/.idea/
+**/__pycache__/
+**/node_modules/
+*.sln
+*.suo
+*.user
+*.VC.db
+*.xcodeproj/
+*.xcworkspace/
+*.pyc
+*.log
+*.blend[0-9]*
+*.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+/output/

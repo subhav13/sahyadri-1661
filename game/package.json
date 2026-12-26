@@ -1,0 +1,27 @@
+{
+  "name": "sahyadri-1661",
+  "version": "0.1.0",
+  "description": "A third-person browser game set in the Battle of Umberkhind",
+  "scripts": {
+    "test": "tsx scripts/verify.ts && tsx scripts/tactics.ts && tsx scripts/bot.ts",
+    "build": "tsc --noEmit && vite build --base=./",
+    "dev": "vite",
+    "offline": "npm run build && python3 scripts/standalone.py",
+    "replay": "tsx scripts/replay.ts",
+    "record": "tsx scripts/replay.ts --record"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

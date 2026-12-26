@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#18140f" />
+    <title>Sahyadri 1661 · The Ambush at Umberkhind</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <div id="vignette"></div>
+    <div id="flash"></div>
+    <main id="front">
+      <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+        <filter id="patina" x="0%" y="0%" width="100%" height="100%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency=".49"
+            numOctaves="3"
+            stitchTiles="stitch"
+            result="noise"
+          />
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncA type="linear" slope="1.2" intercept="-.19" />
+          </feComponentTransfer>
+          <feComposite in2="SourceGraphic" operator="in" result="print" />
+          <feBlend in="SourceGraphic" in2="print" mode="multiply" />
+        </filter>
+      </svg>
+      <div class="motes" aria-hidden="true"></div>
+      <div id="brand">
+        <svg
+          class="crest"
+          viewBox="0 0 250 80"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.4"
+          aria-hidden="true"
+        >
+          <path
+            d="M5 64h44l30-18 11 2 18-17 9-2 9-14 3 9 8 3 14 16 9-5 25 17 14 9h46M38 70h56l9-3h48l7 3h55M86 76h76"
+          />
+          <path
+            fill="currentColor"
+            stroke="none"
+            d="M55 63l25-15-3 6 15-3 17-17 10-3 7-13-2 17-10 6-3 9-23 11 6-7-17 9zm41 0 19-10 2-9 10-8 3-10 6 15 8 10-12-7-4-6-6 13 7-4-7 13zm33-2 5-11 21 10-11-13 17-6 32 22-27-5-7-9 4 13z"
+          />
+          <path
+            d="M80 41a49 49 0 0 1 90 0M91 36a40 40 0 0 1 68-1M125 0v10m19-7-4 10m21-1-8 9m23 6-11 5M106 3l4 10m-21-1 8 9M74 27l11 5"
+          />
+        </svg>
+        <h1>SAHYADRI</h1>
+        <div class="date"><i></i>1661<i></i></div>
+        <nav>
+          <button id="campaign" class="picked">Begin campaign</button>
+          <button id="hold">Hold the pass <small>90s</small></button>
+        </nav>
+        <div class="tools">
+          <button id="history">History</button><span>◆</span
+          ><button id="how">Controls</button><span>◆</span
+          ><button id="options">Settings</button>
+        </div>
+      </div>
+      <footer><span>Western Ghats</span> <em>◆</em> Umberkhind</footer>
+    </main>
+    <section id="hud" hidden>
+      <div id="mark" hidden></div>
+      <div id="objective"></div>
+      <div id="banner"></div>
+      <div id="boss"></div>
+      <div id="resources">
+        <div class="seal">
+          <svg viewBox="0 0 40 40">
+            <path
+              d="M5 35 31 4l6-2-2 7L7 37zm2-12 11 10M6 5l6 3 21 26-2 2L5 10zm18 28 10-10"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            />
+          </svg>
+        </div>
+        <div id="meters">
+          <div class="bar"><b id="health"></b></div>
+          <div class="bar power"><b id="power"></b></div>
+          <div id="charges"></div>
+        </div>
+      </div>
+      <div id="chain"></div>
+      <div id="tip"></div>
+      <button id="pause" aria-label="Pause">II</button>
+      <div id="touch">
+        <div id="stick" data-move="stick"></div>
+        <div id="buttons">
+          <button data-move="strike">Strike</button
+          ><button data-move="sweep">Sweep</button
+          ><button data-move="shove">Shove</button
+          ><button data-move="block">Block</button
+          ><button data-move="dodge">Dodge</button
+          ><button data-move="volley">Volley</button
+          ><button data-move="storm">Storm</button>
+        </div>
+      </div>
+    </section>
+    <div id="modal" hidden><article id="panel"></article></div>
+    <button id="mute" aria-label="Toggle sound"></button>
+    <pre id="debug"></pre>
+    <div id="rotate">Rotate to landscape to play</div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

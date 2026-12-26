@@ -1,0 +1,13 @@
+node_modules
+dist
+__pycache__
+Sahyadri.html
+/art/*.blend*
+/art/*.png
+/art/moves.json
+/art/license
+/art/sources
+/art/*/
+/*.blend*
+/First-Light.png
+/Cast.png
