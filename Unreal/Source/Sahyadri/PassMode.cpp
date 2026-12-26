@@ -11,6 +11,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Modules/ModuleManager.h"
+#include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
 
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Sahyadri, "Sahyadri");
@@ -40,6 +41,10 @@ APassPawn::APassPawn()
     Eye = CreateDefaultSubobject<UCameraComponent>(TEXT("Shoulder"));
     SetRootComponent(Eye);
     Eye->FieldOfView = 75;
+    CueAttenuation = CreateDefaultSubobject<USoundAttenuation>(TEXT("PassCueAttenuation"));
+    CueAttenuation->Attenuation.bSpatialize = true;
+    CueAttenuation->Attenuation.AttenuationShapeExtents = FVector(250, 0, 0);
+    CueAttenuation->Attenuation.FalloffDistance = 2800;
 }
 
 void FPassModel::Pose(FirstLight::Point Point, double Yaw, int32 Clip, double Progress, float Offset,
@@ -268,8 +273,8 @@ void APassPawn::Sound(FName Name, FirstLight::Point Point, float Gain)
 {
     if (auto *Wave = Sounds.Find(Name))
     {
-        float Attenuation = 1.f / (1.f + .08f * float((Point - Run.game.hero.p).length()));
-        UGameplayStatics::PlaySoundAtLocation(this, Wave->Get(), WorldPoint(Point, 125), Gain * Attenuation);
+        UGameplayStatics::PlaySoundAtLocation(this, Wave->Get(), WorldPoint(Point, 125), Gain, 1.f, 0.f,
+                                              CueAttenuation.Get());
     }
 }
 

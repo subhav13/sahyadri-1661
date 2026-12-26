@@ -10,6 +10,7 @@
 class ASkeletalMeshActor;
 class UCameraComponent;
 class UAnimSequence;
+class USoundAttenuation;
 class USoundWave;
 
 struct FPassModel
@@ -39,6 +40,7 @@ class SAHYADRI_API APassPawn : public APawn
     UPROPERTY() TObjectPtr<UCameraComponent> Eye;
     UPROPERTY() TArray<TObjectPtr<UAnimSequence>> Takes;
     UPROPERTY() TMap<FName, TObjectPtr<USoundWave>> Sounds;
+    UPROPERTY() TObjectPtr<USoundAttenuation> CueAttenuation;
     FPassModel Hero;
     TArray<FPassModel> Models;
     TArray<ASkeletalMeshActor *> Sources;
