@@ -190,10 +190,19 @@ static void replay(Mode mode, unsigned seed)
 {
     Battle g(mode, seed);
     std::vector<Input> tape;
+    struct ReplayFrame
+    {
+        Point hero;
+        Stage stage;
+        int clock, score, health;
+        std::vector<Event> events;
+    };
+    std::vector<ReplayFrame> expected;
     while (!g.finished() && g.frame < 16000)
     {
         tape.push_back(pilot(g));
         g.step(tape.back());
+        expected.push_back({g.hero.p, g.stage, g.clock, g.stats.score, g.hero.hp, g.events});
         int guns = 0, melee = 0;
         for (const auto &u : g.units)
             if (u.wind)
@@ -205,35 +214,53 @@ static void replay(Mode mode, unsigned seed)
     }
     assert(g.stage == Stage::Victory);
     Battle other(mode, seed);
-    for (auto cmd : tape)
-        other.step(cmd);
-    assert(g.stats.score == other.stats.score && g.hero.hp == other.hero.hp && g.stage == other.stage);
+    for (std::size_t i = 0; i < tape.size(); ++i)
+    {
+        other.step(tape[i]);
+        const auto &frame = expected[i];
+        assert(other.hero.p.x == frame.hero.x && other.hero.p.y == frame.hero.y && other.stage == frame.stage);
+        assert(other.clock == frame.clock && other.stats.score == frame.score && other.hero.hp == frame.health);
+        assert(other.events.size() == frame.events.size());
+        for (std::size_t j = 0; j < frame.events.size(); ++j)
+        {
+            const auto &a = frame.events[j], &b = other.events[j];
+            assert(a.cue == b.cue && a.id == b.id && a.p.x == b.p.x && a.p.y == b.p.y);
+        }
+    }
     printf("mode %d seed %u frames %d clock %d HP %d score %d escapes %d parries %d\n", int(mode), seed,
            g.frame, g.clock, g.hero.hp, g.stats.score, g.stats.escapes, g.stats.parries);
 }
 
-static void timing(int count)
+static void timing(int count, bool fullTick)
 {
     using Clock = std::chrono::steady_clock;
     auto g = lone();
     g.units.clear();
+    // Hold the director on the standards stage so the same force remains active.
+    g.stage = Stage::Standards;
     for (int i = 0; i < count; ++i)
         g.spawn(i % 11 ? Role::Infantry : Role::Gunner, {2. + i / 14, double(i % 14 - 7)});
     std::vector<double> times;
     for (int i = 0; i < 1860; ++i)
     {
-        g.hero.hp = 100;
+        g.hero.invulnerable = 2;
         auto start = Clock::now();
-        ++g.clock;
-        g.crowd();
+        if (fullTick)
+            g.step({});
+        else
+        {
+            ++g.clock;
+            g.crowd();
+        }
         auto end = Clock::now();
         if (i >= 60)
             times.push_back(std::chrono::duration<double, std::micro>(end - start).count());
         g.events.clear();
     }
+    assert(!g.finished() && g.units.size() == std::size_t(count));
     std::sort(times.begin(), times.end());
-    printf("%d soldiers, crowd only, 1800 ticks in us: median %.2f p95 %.2f max %.2f\n", count, times[900],
-           times[1710], times.back());
+    printf("%d soldiers, %s, 1800 ticks in us: median %.2f p95 %.2f max %.2f\n",
+           count, fullTick ? "full rules" : "crowd only", times[900], times[1709], times.back());
 }
 
 int main()
@@ -258,5 +285,8 @@ int main()
         for (unsigned seed = 1; seed <= 10; ++seed)
             replay(mode, seed);
     for (int count : {30, 60, 100, 140})
-        timing(count);
+    {
+        timing(count, false);
+        timing(count, true);
+    }
 }

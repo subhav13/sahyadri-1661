@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>First Light | Sahyadri 1661</title>
+<style>
+:root{color-scheme:dark;font-family:Georgia,serif;background:#101a17;color:#f5e8c7}
+*{box-sizing:border-box}body{margin:0 auto;padding:18px 24px 24px;max-width:1220px}
+header{display:flex;justify-content:space-between;gap:20px;align-items:baseline}
+h1{font-size:clamp(1.35rem,3vw,2.2rem);font-weight:400;margin:0 0 12px}header p{margin:0;color:#c7b89b;font:13px system-ui}
+nav,footer{display:flex;gap:8px;flex-wrap:wrap;align-items:center}nav{margin-bottom:11px}footer{margin-top:14px;font:13px/1.6 system-ui;color:#c4cabf;gap:5px 15px}
+button{background:#26342c;border:1px solid #56614f;color:inherit;border-radius:3px;font:600 13px system-ui;padding:8px 13px;cursor:pointer}
+button[aria-pressed="true"]{background:#dec38b;border-color:#dec38b;color:#18221b}button:focus-visible,canvas:focus-visible{outline:2px solid #ffe2a3;outline-offset:2px}
+canvas{width:100%;height:auto;display:block;border:1px solid #5b6350;background:#131c18;touch-action:none;cursor:crosshair}
+kbd{font:inherit;color:#ffe5ae}#state{margin-left:auto;font:13px system-ui;color:#c4cabf}
+</style></head><body>
+<header><h1>Sahyadri <span style="color:#cfad65">1661</span></h1><p>First Light · Portable gameplay preview</p></header>
+<nav aria-label="Game modes">
+<button data-mode="0" aria-pressed="true">1 &nbsp; 30-second drill</button><button data-mode="1">2 &nbsp; Campaign</button><button data-mode="2">3 &nbsp; Hold the pass</button>
+<button id="retry">Replay</button><button id="pause">Pause</button><button id="demo">Watch drill</button><button id="audio" aria-pressed="false">Sound</button><span id="state" role="status">Loading</span>
+</nav>
+<canvas width="1120" height="630" aria-label="First Light battlefield" tabindex="0"></canvas>
+<footer><span><kbd>WASD</kbd> Move</span><span><kbd>Mouse</kbd> Aim</span><span><kbd>LMB / J</kbd> Strike</span>
+<span><kbd>RMB / K</kbd> Guard / parry</span><span><kbd>Q</kbd> Shove</span><span><kbd>F</kbd> Sweep</span>
+<span><kbd>Space</kbd> Dodge</span><span><kbd>E</kbd> Volley</span><span><kbd>R</kbd> Storm</span><span><kbd>T</kbd> Focus</span><span><kbd>F3</kbd> AI</span></footer>
+<script>/* ENGINE */</script>
+<script>const audioSources=/* AUDIO */;</script>
+<script>/* RENDER */</script><script>/* BOOT */</script>
+</body></html>
