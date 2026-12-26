@@ -42,3 +42,5 @@ The title art in ambush.webp and the face textures in officer.webp and column.we
 ## Code and sound
 
 Three.js is distributed under MIT. Its notice accompanies the build. The mountain emblem, clothing, weapons, landscape layout, particle textures, remaining poses and Web Audio sound design are original contributions. The head mesh in head.json is an adapted extract from the male base mesh. No complete stock character is distributed.
+
+The five sound effects under `Import/Audio` were generated for this game with OpenAI Sound. Tread, Swing, Steel and Ward use the same trimmed recordings as the Godot project. Ravine uses the original forest recording with a high-pass filter, a level adjustment and a crossfaded loop. No music or commercial game audio is included.

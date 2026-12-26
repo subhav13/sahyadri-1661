@@ -5,6 +5,9 @@ import unittest
 from unittest.mock import patch
 import shutil
 import capture_pass as cap
+import pass_audio
+
+FOLEY = 'step,sound,db,pitch\n1,0,-4,1.05\n61,1,-12,.95\n180,2,-3,.9\n180,3,-6,1\n'
 
 
 class CaptureTests(unittest.TestCase):
@@ -49,6 +52,18 @@ class CaptureTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     cap.trace(csv, end, True)
 
+    def test_sound(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'cues.csv'
+            path.write_text(FOLEY)
+            self.assertEqual([row[0] for row in pass_audio.cues(path, 3)], [0, 48000, 143200, 143200])
+            for bad in [FOLEY.replace('61,1', '0,1'), FOLEY.replace('180,3', '181,3'),
+                        FOLEY.replace('-12', 'nan'), FOLEY.replace('61,1', '61,4'),
+                        FOLEY + '180,3,-6,1\n', FOLEY.split('180,3')[0]]:
+                path.write_text(bad)
+                with self.assertRaises(ValueError):
+                    pass_audio.cues(path, 3)
+
     @patch.multiple(cap, WIDTH=96, HEIGHT=80, FPS=4, SECONDS=3, FRAMES=12, FRAME_BYTES=96*80*4)
     def test_pixels(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -61,7 +76,12 @@ class CaptureTests(unittest.TestCase):
             path.write_bytes(b''.join(pattern[i:] + pattern[:i] for i in range(cap.FRAMES)))
             cap.verify_pixels(path)
             if shutil.which('ffmpeg') and shutil.which('ffprobe'):
-                self.assertEqual(len(cap.encode(path, Path(tmp) / 'test.mp4')), 64)
+                cues = Path(tmp) / 'cues.csv'
+                cues.write_text(FOLEY)
+                audio = Path(tmp) / 'test.wav'
+                result = pass_audio.mix(cap.ROOT / 'Unreal/Import/Audio', cues, audio, cap.SECONDS)
+                self.assertEqual(result['sample_frames'], 144000)
+                self.assertEqual(len(cap.encode(path, Path(tmp) / 'test.mp4', audio)), 64)
 
 
 if __name__ == '__main__':

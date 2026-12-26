@@ -20,11 +20,15 @@ From the repository root, run `tools/test_pass.sh` on a C++20 host with a POSIX 
 
 For an Unreal build, make sure each imported skeletal mesh has its take and the face and eye material slots match. Each FBX has 21 bones covering 18 clips, 24 frames per clip. Check the walk and dodge against the ground, the shield and sword in motion, head turns and how the field of view changes on focus. Verify the packaged map loads after cooking `/Game/Pass`. Record a trace with Unreal Insights on the intended GPU, especially in the first dense melee.
 
-The native prototype covers this survival fight. The full campaign, matchlocks, archers, audio and score progression remain in the browser game. The encounter projects the planar fight onto an uneven trail. Senses still use planar distance and view cones. The renderer still samples one animation at a time. Native build, import, shaders, performance, input feel and packaging require an Unreal workstation.
+The native prototype covers this survival fight. The full campaign, matchlocks, archers and score progression remain in the browser game. The encounter projects the planar fight onto an uneven trail. Senses still use planar distance and view cones. The renderer still samples one animation at a time. Native build, import, shaders, performance, input feel and packaging require an Unreal workstation.
+
+## Combat audio
+
+Rebuild the map in a fresh project copy if it predates the five SoundWave imports. In normal play, the ravine loops in stereo. The officer's footsteps depend on travel, and the column's footsteps recede with the nearest walking soldier. Attack starts, guard breaks, blocks, parries and impacts trigger one-shots. These are 2D effects with pitch variation. They follow simulation state, so an animation can still place a foot before or after its sound.
 
 ## Native gameplay capture
 
-The included runner targets a licensed local UE 5.5 installation on Windows (DX12) or Linux (Vulkan SM6) with an NVIDIA GPU. It provisions no machines. Install the matching C++ toolchain, Python 3.10+, Git, FFmpeg with libx264, ffprobe and the NVIDIA driver. Allow at least 30 GiB of scratch space beyond the engine installation. Run from a clean revision, with a fresh output path. The runner copies the tracked project sources and imports. It never writes over an existing FirstLight level.
+The included runner targets a licensed local UE 5.5 installation on Windows (DX12) or Linux (Vulkan SM6) with an NVIDIA GPU. It provisions no machines. Install the matching C++ toolchain, Python 3.10+, Git, FFmpeg with libx264 and AAC, ffprobe and the NVIDIA driver. Allow at least 30 GiB of scratch space beyond the engine installation. Run from a clean revision, with a fresh output path. The runner copies the tracked project sources and imports. It never writes over an existing FirstLight level.
 
 ```powershell
 python tools/capture_pass.py --ue "C:\Program Files\Epic Games\UE_5.5" --out D:\FirstLight-01
@@ -35,7 +39,7 @@ On Linux use `python3 tools/capture_pass.py --ue /opt/UE_5.5 --out /work/FirstLi
 The runner builds the Development Editor target, imports the map with editor Python, then launches the game twice with `-game`. Both runs use an input-only pilot for 1,800 control steps. They begin after 120 warm-up frames and use the same camera, pawn and fight logic as manual play. The pilot sees offscreen attackers and reacts more precisely than a person.
 
 * `-PassBenchmark` records intervals between game ticks without requesting screenshots. This measures standalone game frame pacing on the selected host, including CPU costs. The trace does not measure GPU-only duration.
-* `-PassCapture` uses fixed steps and synchronous viewport readback. `FirstLight.mp4` should contain 900 consecutive 1080p frames over 30 seconds. Its playback rate says nothing about real-time performance. The game currently has no native audio.
-* `evidence.json` contains the revision, engine, adapter, driver, benchmark timings, encounter results and video digest. Check the two CSV traces and view the clip before accepting the run. Raw frames occupy about 7.5 GB. Keep the scratch directory and logs private.
+* `-PassCapture` uses fixed steps and synchronous viewport readback. `FirstLight.mp4` should contain 900 consecutive 1080p frames over 30 seconds. Its playback rate says nothing about real-time performance. Both automation passes disable the live audio device. During capture the game records the same sound events used in play. The runner mixes the samples offline at 48 kHz using exactly 800 samples per control step, so slow frame readback cannot stretch the sound. This mix is separate from the Unreal audio output.
+* `evidence.json` contains the revision, engine, adapter, driver, benchmark timings, encounter results and video digest. Check the frame traces and `foley.csv` and view the clip before accepting the run. Raw frames occupy about 7.5 GB. Keep the scratch directory and logs private.
 
 The checks reject mismatched encounter outcomes, missing animations, ground contact failures, sampled blank or static frames, missing frames and unsupported renderers. Inspect faces, foot contact, camera occlusion, shadows, attack timing, clipping and texture quality in motion. This runner and the UE game module still require a first engine build. Cooking and packaged-build profiling are separate checks.

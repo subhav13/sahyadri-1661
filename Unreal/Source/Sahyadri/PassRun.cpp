@@ -15,6 +15,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "RHI.h"
+#include "Sound/SoundWave.h"
 #include "RHIGlobals.h"
 #include "Serialization/Archive.h"
 #include "UnrealClient.h"
@@ -45,6 +46,11 @@ TSharedPtr<FPassRun> FPassRun::Start(APassPawn &Pawn)
         Run->Abort(TEXT("Missing skeletal mesh or incomplete animation take"));
         return Run;
     }
+    if (Pawn.Voices.Num() != 5 || Pawn.Voices.ContainsByPredicate([](const auto &Voice) { return !Voice; }))
+    {
+        Run->Abort(TEXT("Missing sound waves, rebuild FirstLight"));
+        return Run;
+    }
     if (!Pawn.Terrain || Pawn.bGroundMiss)
     {
         Run->Abort(TEXT("Missing floor or failed initial ground contact"));
@@ -59,6 +65,7 @@ TSharedPtr<FPassRun> FPassRun::Start(APassPawn &Pawn)
            *GRHIGlobals.GpuInfo.AdapterName);
     if (bRecord)
     {
+        Run->Audio = TEXT("step,sound,db,pitch\n");
         const FString Path = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Pass.bgra"));
         Run->Stream.Reset(IFileManager::Get().CreateFileWriter(*Path, FILEWRITE_NoReplaceExisting));
         if (!Run->Stream)
@@ -72,6 +79,12 @@ TSharedPtr<FPassRun> FPassRun::Start(APassPawn &Pawn)
     }
     Run->Rows = TEXT("frame,wall_ms,steps,tick,hp,parries,yielded,x,y,yaw\n");
     return Run;
+}
+
+void FPassRun::Record(const Pass::SoundEvent &Event)
+{
+    if (bCapture)
+        Audio += FString::Printf(TEXT("%d,%d,%.6f,%.6f\n"), Event.step, int32(Event.sound), Event.db, Event.pitch);
 }
 
 FPassRun::~FPassRun()
@@ -132,6 +145,13 @@ void FPassRun::Tick(APassPawn &Pawn, float Dt)
         const auto File = FPaths::Combine(FPaths::ProjectSavedDir(), bCapture ? TEXT("capture.csv") : TEXT("benchmark.csv"));
         if (!FFileHelper::SaveStringToFile(Rows, *File, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
             return Abort(TEXT("Trace write failed"));
+        if (bCapture)
+        {
+            const auto Path = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("foley.csv"));
+            if (Pawn.Foley.step != Pilot.steps ||
+                !FFileHelper::SaveStringToFile(Audio, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+                return Abort(TEXT("Foley clock mismatch or write failed"));
+        }
         bFinished = true;
         UE_LOG(LogTemp, Display, TEXT("PASS_COMPLETE frames=%d steps=%d tick=%d hp=%d parries=%d yielded=%d"),
                Frames, Pilot.steps, G.tick, G.hp, G.parries, G.yielded);

@@ -4,6 +4,7 @@
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/StaticMeshActor.h"
@@ -13,6 +14,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Modules/ModuleManager.h"
+#include "Sound/SoundWave.h"
 
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Sahyadri, "Sahyadri");
 
@@ -106,21 +108,45 @@ void APassPawn::BeginPlay()
     }
     if (Ready())
         Present(0.f);
+    // In Pass::Sound order. Always load these in evidence runs, including
+    // offscreen mode where the audio device is deliberately disabled.
+    for (const TCHAR *Name : {TEXT("Tread"), TEXT("Swing"), TEXT("Ward"), TEXT("Steel"), TEXT("Ravine")})
+    {
+        const FString Path = FString::Printf(TEXT("/Game/Pass/Audio/%s/%s.%s"), Name, Name, Name);
+        Voices.Add(LoadObject<USoundWave>(nullptr, *Path));
+    }
 #if !UE_BUILD_SHIPPING
     Run = FPassRun::Start(*this);
 #endif
+    if (!Run && Voices[int32(Pass::Sound::Ravine)])
+        Breeze = UGameplayStatics::SpawnSound2D(this, Voices[int32(Pass::Sound::Ravine)], .501187f);
 }
 
 void APassPawn::EndPlay(const EEndPlayReason::Type Reason)
 {
     Run.Reset();
+    if (IsValid(Breeze))
+        Breeze->Stop();
     Super::EndPlay(Reason);
+}
+
+void APassPawn::PlayEvent(const Pass::SoundEvent &Event)
+{
+#if !UE_BUILD_SHIPPING
+    if (Run)
+    {
+        Run->Record(Event);
+        return;
+    }
+#endif
+    if (auto *Wave = Voices[int32(Event.sound)].Get())
+        UGameplayStatics::PlaySound2D(this, Wave, FMath::Pow(10.f, .05f * Event.db), Event.pitch);
 }
 
 void APassPawn::Advance(const Pass::Input &Intent)
 {
     const int32 Before = Fight.freeze;
-    Fight.step(Intent);
+    Foley.advance(Fight, Intent, [this](const Pass::SoundEvent &Event) { PlayEvent(Event); });
     if (Fight.freeze > Before)
         Kick = Fight.freeze * 1.3f;
 }
@@ -148,6 +174,8 @@ void APassPawn::Tick(float Dt)
     if (Pressed(EKeys::P))
     {
         bPaused = !bPaused;
+        if (IsValid(Breeze))
+            Breeze->SetPaused(bPaused);
         Queued = Pass::Command::None;
         Accumulator = 0;
     }

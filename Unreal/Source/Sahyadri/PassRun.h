@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "PassPilot.h"
+#include "PassFoley.h"
 
 class APassPawn;
 
@@ -13,6 +14,7 @@ struct FPassRun
     static TSharedPtr<FPassRun> Start(APassPawn &Pawn);
     ~FPassRun();
     void Tick(APassPawn &Pawn, float Dt);
+    void Record(const Pass::SoundEvent &Event);
 
   private:
     void OnFrame(int32 Width, int32 Height, const TArray<FColor> &Pixels);
@@ -21,6 +23,7 @@ struct FPassRun
     TUniquePtr<FArchive> Stream;
     FDelegateHandle Handle;
     FString Rows;
+    FString Audio;
     int32 Warmup = 120, Frames = 0, Pending = 0;
     double LastTime = 0.;
     bool bCapture = false, bFinished = false;

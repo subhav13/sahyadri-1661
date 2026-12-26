@@ -206,6 +206,11 @@ def build():
     if not levels.save_all_dirty_levels():
         raise RuntimeError("Save your current map before building FirstLight")
     assets.make_directory(root)
+    for name in ('Ravine', 'Tread', 'Swing', 'Ward', 'Steel'):
+        voice = ingest('Audio/' + name + '.wav', 'Audio/' + name, ue.SoundWave)
+        if voice.get_path_name() != f'{root}/Audio/{name}/{name}.{name}':
+            raise RuntimeError('Unexpected SoundWave path for ' + name)
+        configure(voice, looping=name == 'Ravine')
     models = {}
     for name in ('Officer', 'Guard', 'Scout', 'Captain'):
         folder = 'Dawn/' + name

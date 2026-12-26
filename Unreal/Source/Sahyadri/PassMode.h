@@ -5,9 +5,12 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
 #include "PassFight.h"
+#include "PassFoley.h"
 #include "PassMode.generated.h"
 
 class ASkeletalMeshActor;
+class UAudioComponent;
+class USoundWave;
 class UCameraComponent;
 class UStaticMeshComponent;
 struct FPassRun;
@@ -28,6 +31,10 @@ class SAHYADRI_API APassPawn : public APawn
 
   private:
     UPROPERTY() TObjectPtr<UCameraComponent> Eye;
+    UPROPERTY() TArray<TObjectPtr<USoundWave>> Voices;
+    UPROPERTY() TObjectPtr<UAudioComponent> Breeze;
+    Pass::Foley Foley;
+    void PlayEvent(const Pass::SoundEvent &Event);
     UPROPERTY() TObjectPtr<ASkeletalMeshActor> Hero;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Terrain;
     mutable bool bGroundMiss = false;

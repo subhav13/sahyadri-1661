@@ -12,6 +12,7 @@ import statistics
 import subprocess
 import sys
 import time
+import pass_audio
 
 ROOT = Path(__file__).resolve().parents[1]
 WIDTH, HEIGHT, FPS, SECONDS = 1920, 1080, 30, 30
@@ -107,16 +108,22 @@ def verify_pixels(raw):
     require(len(signatures) >= SECONDS * .9, 'Viewport appears frozen')
 
 
-def encode(raw, movie):
+def encode(raw, movie, audio):
     verify_pixels(raw)
     subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-n', '-f', 'rawvideo', '-pixel_format', 'bgra',
-                    '-video_size', f'{WIDTH}x{HEIGHT}', '-framerate', str(FPS), '-i', str(raw), '-an',
+                    '-video_size', f'{WIDTH}x{HEIGHT}', '-framerate', str(FPS), '-i', str(raw),
+                    '-i', str(audio), '-map', '0:v:0', '-map', '1:a:0', '-c:a', 'aac', '-b:a', '224k',
                     '-c:v', 'libx264', '-preset', 'fast', '-crf', '15', '-pix_fmt', 'yuv420p',
                     '-movflags', '+faststart', str(movie)], check=True, timeout=900)
     video = json.loads(read('ffprobe', '-v', 'error', '-select_streams', 'v:0', '-count_frames',
                             '-show_streams', '-of', 'json', str(movie)))['streams'][0]
     require((video['width'], video['height'], int(video['nb_read_frames'])) == (WIDTH, HEIGHT, FRAMES)
             and abs(float(video['duration']) - SECONDS) < .01, 'Encoded video disagrees with raw frames')
+    tracks = json.loads(read('ffprobe', '-v', 'error', '-select_streams', 'a',
+                             '-show_streams', '-of', 'json', str(movie)))['streams']
+    require(len(tracks) == 1 and tracks[0]['channels'] == 2 and int(tracks[0]['sample_rate']) == pass_audio.RATE
+            and abs(float(tracks[0]['start_time']) - float(video['start_time'])) < .001
+            and abs(float(tracks[0]['duration']) - SECONDS) < .01, 'Sound and picture timing disagree')
     with movie.open('rb') as stream:
         digest = hashlib.sha256()
         for block in iter(lambda: stream.read(1 << 20), b''):
@@ -131,11 +138,12 @@ def run(ue, out, plan):
         require(Path(args[0]).is_file(), f'Missing {name} executable {args[0]}')
     for utility in ['ffmpeg', 'ffprobe', 'nvidia-smi', 'git']:
         require(shutil.which(utility), 'Missing ' + utility)
-    require('libx264' in read('ffmpeg', '-v', 'error', '-encoders'), 'Install an FFmpeg build with libx264')
+    codecs = read('ffmpeg', '-v', 'error', '-encoders')
+    require('libx264' in codecs and ' aac ' in codecs, 'Install FFmpeg with libx264 and AAC')
     gpu = read('nvidia-smi', '--query-gpu=name,driver_version,memory.total', '--format=csv')
     require(len(gpu.splitlines()) > 1, 'No NVIDIA hardware reported')
     revision = read('git', 'rev-parse', 'HEAD')
-    require(not read('git', 'status', '--porcelain', '--untracked-files=no', '--', 'Unreal', 'tools/capture_pass.py'),
+    require(not read('git', 'status', '--porcelain', '--', 'Unreal', 'tools/capture_pass.py', 'tools/pass_audio.py'),
             'Commit changes to the engine project and runner for reproducible captures')
     require(not out.exists(), 'Choose a fresh output folder to preserve previous runs')
     out.mkdir(parents=True)
@@ -146,7 +154,7 @@ def run(ue, out, plan):
         (out / path).parent.mkdir(exist_ok=True, parents=True)
         shutil.copy2(ROOT / path, out / path)
     info = {'revision': revision, 'engine': version, 'nvidia_smi': gpu.splitlines(),
-            'mode': 'UE standalone game (-game), automated player, 112 opponents, no audio',
+            'mode': 'UE standalone game (-game), automated player, 112 opponents, audio device disabled',
             'elapsed_seconds': {}}
     evidence = {}
     for name, args in plan:
@@ -171,7 +179,10 @@ def run(ue, out, plan):
     require(evidence['benchmark'] == evidence['capture'], 'GPU or combat results changed between runs')
     info['rhi'], info['gpu'] = device
     info['simulation'] = dict(zip(['steps', 'ticks', 'health', 'parries', 'surrenders'], totals[1:]))
-    info['video_sha256'] = encode(out / 'Unreal/Saved/Pass.bgra', out / 'FirstLight.mp4')
+    shutil.copy2(out / 'Unreal/Saved/foley.csv', out / 'foley.csv')
+    audio = out / 'foley.wav'
+    info['audio'] = pass_audio.mix(out / 'Unreal/Import/Audio', out / 'foley.csv', audio, SECONDS)
+    info['video_sha256'] = encode(out / 'Unreal/Saved/Pass.bgra', out / 'FirstLight.mp4', audio)
     (out / 'evidence.json').write_text(json.dumps(info, indent=2) + '\n', encoding='utf-8')
     print(out / 'FirstLight.mp4')
 

@@ -4,6 +4,7 @@ import struct
 import json
 import ast
 import urllib.parse
+import wave
 
 root = Path(__file__).resolve().parent
 data = root / 'Import'
@@ -12,6 +13,10 @@ project = json.loads((root / 'Sahyadri.uproject').read_text())
 assert project['Modules'][0]['Name'] == 'Sahyadri'
 assert len(meta['clips']) == 18 and meta['clips'][11] == 'fall'
 ast.parse((root / 'Content/Python/build_pass.py').read_text(encoding='utf-8'))
+for name in ('Ravine', 'Tread', 'Swing', 'Ward', 'Steel'):
+    with wave.open(str(data / 'Audio' / (name + '.wav')), 'rb') as sound:
+        assert sound.getparams()[:3] == (2 if name == 'Ravine' else 1, 2, 48000), name
+        assert sound.getnframes() > 4800 and sound.getcomptype() == 'NONE', name
 for name in ['Officer','Guard','Scout','Captain','PassFloor','Cliff','Stone','Trunk','Grass','Fern']:
     path = data / (name + '.fbx')
     raw = path.read_bytes()
