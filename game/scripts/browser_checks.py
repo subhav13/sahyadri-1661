@@ -1,6 +1,7 @@
 """Exercise the public game or an offline build in a fresh Chromium context. Requires Python Playwright."""
 import argparse
 import json
+import statistics
 from pathlib import Path
 from time import monotonic
 
@@ -59,18 +60,24 @@ def check(args):
         if args.measure:
             # Time live AI combat. Manual play can end mid-sample if the officer dies.
             page.wait_for_timeout(1500)
-            sample = page.evaluate("""() => new Promise(resolve => {
-                const times = [];
+            sample, widths = page.evaluate("""() => new Promise(resolve => {
+                const times = [], widths = [];
                 function sample(t) {
                     times.push(t);
+                    const width = document.querySelector('canvas').width;
+                    if (width !== widths.at(-1)) widths.push(width);
                     if (t - times[0] < 11000) requestAnimationFrame(sample);
-                    else resolve(times);
+                    else resolve([times, widths]);
                 }
                 requestAnimationFrame(sample);
             })""")
+            print("Render widths", widths)
             duration = (sample[-1] - sample[0]) / 1000
             assert page.locator("#hud").is_visible()
             assert page.locator("#takeover").is_visible()
+            intervals = [t1-t0 for t0, t1 in zip(sample, sample[1:])]
+            p95 = statistics.quantiles(intervals, n=100, method="inclusive")[94]
+            print(f"Median {statistics.median(intervals):.2f} ms, p95 {p95:.2f} ms")
             print(f"{len(sample) - 1} intervals in {duration:.2f}s, "
                   f"{(len(sample) - 1) / duration:.2f} FPS", flush=True)
         if args.touch:

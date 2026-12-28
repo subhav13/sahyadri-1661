@@ -6,7 +6,11 @@ An original third-person battle in a forest pass at dawn. Close the western exit
 
 Start with **Watch battle** and use Enter or **Take control** to step in. Press Q to open a shield and hold J to strike. Turn phones sideways. For a personal best, start **Hold the pass** yourself.
 
-[3D gameplay](docs/images/WebGL.mp4) · [Fast view gameplay](docs/images/Fast.mp4) · [Browser test results](game/TESTING.md#browser-release)
+![The same volley before and after the Fast view revision](docs/images/FastComparison.jpg)
+
+[River crossing on High](docs/images/DawnRiver.jpg) · [Play on High](https://sahyadri-1661-umberkhind.codesm.chatgpt.site/?q=high) · [Browser test results](game/TESTING.md#browser-release)
+
+[Compare WebGL gameplay](docs/images/WebGLComparison.mp4) · [Compare Fast view gameplay](docs/images/FastComparison.mp4)
 
 Both clips show the running browser game with a fixed capture clock. Fast view uses projected scenery and animated sprites on machines without accelerated WebGL. The three-stage campaign and the 90-second challenge share the same rules across renderers.
 

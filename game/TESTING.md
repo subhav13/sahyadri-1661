@@ -2,6 +2,36 @@
 
 ## Browser release
 
+### Dawn lighting and combat feedback
+
+[Play the public release](https://sahyadri-1661-umberkhind.codesm.chatgpt.site/) · [WebGL comparison](../docs/images/WebGLComparison.mp4) · [Fast view comparison](../docs/images/FastComparison.mp4) · [High preset at the riverbed](../docs/images/DawnRiver.jpg)
+
+The release check used the same opening nine seconds of Hold the pass on both sides of the change. The harness ran 180 browser frames per capture at 50 ms intervals. At five seconds it took control with Enter, then used forward movement, shove, strike, volley, sweep and dodge. For each renderer the objective text, chain text and takeover-button state matched for all 180 samples. This checks visible continuity. The full simulation replay is a separate test.
+
+| Capture | Active enemies | Final score | Chain |
+| --- | ---: | ---: | ---: |
+| Fast view | 140 | 8,986 | 78 |
+| WebGL Low with SwiftShader | 45 | 9,461 | 64 |
+
+Both captures used a 1280 × 720 viewport. The WebGL Low gameplay capture preceded the final change to expire arrows on the rain event. The final volley test verifies impact, pause, expiry and retry. A separate 640 × 360 High check placed the officer at the crossing in stage two, then moved the camera sideways by 0.6 metres. The reflection pass was active for both views. This was an instrumented location check with software graphics. The capture rate says nothing about real-time GPU performance.
+
+All ten automated campaigns passed. The 6,612-step replay reproduced 36,127 points. The published page, three URL variants and 44 assets matched the packaged bytes. A fresh signed-out Chromium session at 844 × 390 with touch emulation passed takeover, shove, strike, pause, resume, return to menu, campaign start and intro skip. No physical phone or dedicated GPU was tested.
+
+#### Frame timing in Fast view
+
+The table follows run order. Each run loaded the packaged files in a fresh page of the same headless Chromium process, with WebGL and GPU acceleration disabled, a 1152 × 648 viewport and 140 active enemies. After a 1.5 second warmup in Watch battle, the test sampled live animation frames for 11 seconds without screenshots. Frame intervals include browser scheduling. The later build reduced scene resolution automatically while the HUD stayed at viewport resolution.
+
+| Build | Scene width | Intervals | FPS | Median frame | 95th percentile |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 1040 | 65 | 5.88 | 150.0 ms | 340.0 ms |
+| Dawn with adaptation | 680 | 216 | 19.40 | 33.4 ms | 150.0 ms |
+| Dawn with adaptation | 680 | 192 | 17.35 | 50.0 ms | 133.3 ms |
+| Original | 1040 | 97 | 8.77 | 83.3 ms | 236.6 ms |
+
+This shared CPU host was highly variable. Early tests of the standalone builds at fixed 1040-pixel width measured 5.51 FPS before and 4.04 FPS after. Repeats gave 6.24–8.39 before and 5.23–8.74 after. This prompted automatic resolution scaling. The final measurements compare the two default experiences, with different pixel counts. Slow frames still affect parry timing on this machine. These results cannot predict phone or GPU performance.
+
+### Earlier browser release
+
 [Launch the public game](https://sahyadri-1661-umberkhind.codesm.chatgpt.site/) or [jump straight into a battle](https://sahyadri-1661-umberkhind.codesm.chatgpt.site/?watch=1). No sign-in needed. The hosted page, three query variants and all 42 other files matched the deployed build byte for byte. Fresh Chromium sessions completed the following checks on the public release.
 
 | Renderer | Viewport | Check |

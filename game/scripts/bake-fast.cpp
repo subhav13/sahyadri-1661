@@ -14,7 +14,7 @@ extern "C" size_t WebPEncodeRGBA(const uint8_t *, int, int, int, float,
                                  uint8_t **);
 constexpr int W = 4096, N = 960;
 struct Vertex {
-  float x, y, z, nx, ny, nz, r, g, b, j, gloss, id, gear;
+  float x, y, z, nx, ny, nz, r, g, b, j, gloss, id, gear, rough, ao;
 };
 struct Point {
   float x, y, z, r, g, b;
@@ -114,19 +114,28 @@ int main(int argc, char **argv) {
             ny = -ny;
             nz = -nz;
           }
-          float direct = max(0.f, nx * .58f + ny * .72f - nz * .38f),
-                edge = powf(1 - clamp(nz * .91f + ny * .415f, 0.f, 1.f), 3);
-          float gloss = powf(max(0.f, nx * .4f + ny * .81f + nz * .42f), 18.f) *
-                        m.gloss * 1.6f;
-          float glint = max(0.f, edge * direct * .5f + gloss),
-                ambient = .55f + .19f * ny + (m.id == 9 ? .44f : 0);
+          // Wrap warm light on skin and cotton. Retain a cool sky fill on
+          // steel.
+          float ndl = nx * .36f + ny * .74f - nz * .56f;
+          float edge = powf(1 - clamp(nz * .91f + ny * .415f, 0.f, 1.f), 3);
+          float metal = clamp(m.gloss, 0.f, 1.f);
+          float face = m.id == 9 || m.id == 2;
+          float direct = max(0.f, ndl) + .16f * face * max(0.f, ndl + .38f);
+          float spec = powf(max(0.f, nx * .38f + ny * .86f + nz * .32f),
+                            8.f + 35.f * (1 - m.rough));
+          float glint = (.11f + metal * 1.9f) * spec +
+                        edge * (.09f + .39f * metal) * max(0.f, ndl + .2f);
+          float ambient =
+              (.41f + .18f * ny + .42f * face) * (.62f + .38f * m.ao);
+          if (hero)
+            ambient += .11f;
           auto &p = v[j];
           p.x = N * .5f + scale * aa * (co * X - si * Z);
           p.y = N * .5f + scale * aa * (.415f * z - .91f * (Y - 1));
           p.z = .91f * z + .415f * Y;
-          p.r = srgb((ambient + direct * 1.91f) * m.r + glint);
-          p.g = srgb((ambient + direct * 1.31f) * m.g + glint * .78f);
-          p.b = srgb((ambient * 1.1f + direct * .74f) * m.b + glint * .45f);
+          p.r = srgb((ambient + direct * 2.35f) * m.r + glint);
+          p.g = srgb((ambient + direct * 1.45f) * m.g + glint * .78f);
+          p.b = srgb((ambient * 1.32f + direct * .74f) * m.b + glint * .45f);
           l = min(l, int(p.x));
           t = min(t, int(p.y));
           r = max(r, int(p.x) + 1);
@@ -241,7 +250,7 @@ int main(int argc, char **argv) {
   cout << "]";
   uint8_t *bytes = nullptr;
   auto len = WebPEncodeRGBA((const uint8_t *)out, W, y + row + 1, W * 4,
-                            hero ? 90 : 83, &bytes);
+                            hero ? 88 : 81, &bytes);
   cerr << label << " " << y + row + 1 << "px " << len << " bytes" << endl;
   return len && ofstream("public/Pass" + label + ".webp", ios::binary)
                      .write((char *)bytes, len)

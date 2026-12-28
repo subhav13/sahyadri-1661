@@ -41,3 +41,24 @@ export class Quality {
     return Math.abs(this.density - before) > 1e-4;
   }
 }
+
+// Scale the painted scene alone. Require consecutive slow windows and
+// longer headroom to recover, so a single stall cannot blur the battle.
+export class FastQuality {
+  private slow = 0;
+  private quick = 0;
+  width = 1040;
+  sample(fps: number) {
+    this.slow = fps < 18 ? this.slow + 1 : 0;
+    this.quick = fps > 38 ? this.quick + 1 : 0;
+    const previous = this.width;
+    if (this.slow >= 2) {
+      this.width = Math.max(680, previous - 180);
+      this.slow = 0;
+    } else if (this.quick >= 5) {
+      this.width = Math.min(1040, previous + 180);
+      this.quick = 0;
+    }
+    return previous !== this.width;
+  }
+}

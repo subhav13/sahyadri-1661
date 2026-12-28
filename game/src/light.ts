@@ -33,8 +33,10 @@ vec3 haze(vec3 color,vec3 pt){
  float len=length(ray);
  float sun=max(0.,dot(normalize(ray),normalize(vec3(.115,.145,-1.))));
  float fog=1.-exp(-max(0.,len-3.)*(.018+.013*exp(-max(0.,pt.y)*.43)));
- vec3 air=mix(vec3(.107,.142,.16),vec3(.69,.432,.226),pow(sun,7.));
- return mix(color,air,fog)+vec3(1.,.49,.14)*pow(sun,72.)*fog*.84;
+ vec3 air=mix(vec3(.083,.124,.161),vec3(.57,.352,.191),pow(sun,7.));
+ float lowMist=exp(-max(0.,pt.y)*.9)*smoothstep(8.,34.,len);
+ fog+=lowMist*.14*(1.-fog);
+ return mix(color,air,fog)+vec3(1.,.49,.14)*pow(sun,96.)*fog*.65;
 }`;
 export function atmosphere(m: T.Material) {
   m.onBeforeCompile = (s) => {

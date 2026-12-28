@@ -1,3 +1,4 @@
+import { Threats } from "./threat";
 import { fast } from "./fast";
 import { Quality } from "./quality";
 import { Lens } from "./lens";
@@ -12,6 +13,12 @@ import { Effects } from "./effects";
 import { Field } from "./field";
 import { cos, sin, min, max, clamp, diff } from "./config";
 import { prepare } from "./meshes";
+// Resolve the title relative to the page, including in the offline bundle.
+// A relative URL inside a CSS variable otherwise uses Vite's assets directory.
+const title = new URL("./ambush.webp", document.baseURI).href;
+document
+  .getElementById("front")!
+  .style.setProperty("--dawn", 'url("' + title + '")');
 const arrival = document.getElementById("arrival")!;
 async function boot() {
   const params = new URLSearchParams(location.search),
@@ -75,10 +82,11 @@ async function boot() {
   r.shadowMap.type = T.PCFShadowMap;
   document.body.append(r.domElement);
   ready();
+  const threats = new Threats();
   const targetMark = document.getElementById("mark")!,
     projected = new T.Vector3(),
     point = new T.Vector3();
-  const paint = world(scene, g, low),
+  const paint = world(scene, g, low, q === "high" && !!lens),
     cache = software && low ? new ValleyCache(scene) : null,
     units = new Army(scene, low ? 250 : 900, low),
     hero = new Batch(scene, 0, true, 1, low),
@@ -92,7 +100,7 @@ async function boot() {
   const ui = new UI(g, r.domElement, params);
   g.event = (s, b) => {
     field.event(s, b);
-    fx.fire(s, b);
+    fx.fire(s, b, g.h);
     if (s === "parry" || s === "counter") impact = 1;
     if (s === "heavy" || s === "rout") impact = Math.max(impact, 0.35);
     sound(s, b);
@@ -257,8 +265,15 @@ async function boot() {
     const eye = g.counter || g.focus;
     cam.lookAt(aim);
     targetMark.hidden = !eye;
+    cam.updateMatrixWorld();
+    for (const b of g.units)
+      if (b.state === "wind") {
+        projected.set(b.x, b.y + 2.15, -b.z).project(cam);
+        if (projected.z > 0 && projected.z < 1)
+          threats.place(b, 0.5 + 0.5 * projected.x, 0.5 - 0.5 * projected.y);
+      }
+    threats.finish();
     if (eye) {
-      cam.updateMatrixWorld();
       projected.set(eye.x, 1.46, -eye.z).project(cam);
       targetMark.hidden = projected.z > 1 || projected.z < 0;
       targetMark.style.left = 50 + 50 * projected.x + "%";

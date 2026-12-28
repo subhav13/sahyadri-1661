@@ -21,17 +21,17 @@ execFileSync("c++", [
   dest + "/bake",
 ]);
 for (const [name, style, density, face] of [
-  ["OfficerLite", 0, 58, 0],
-  ["Guard", 0, 36, 0],
-  ["Scout", 4, 36, 2],
-  ["Captain", 3, 39, 1],
+  ["OfficerLite", 0, 73, 0],
+  ["Guard", 0, 42, 0],
+  ["Scout", 4, 41, 2],
+  ["Captain", 3, 45, 1],
 ] as const) {
   const hero = name === "OfficerLite";
   const bytes = fs.readFileSync("src/assets/" + name + ".mesh");
   const g = costume(hero, style, new Uint8Array(bytes).buffer);
   const indices = new Uint32Array(g.index!.array);
   const n = g.attributes.position.count;
-  const data = new Float32Array(n * 13);
+  const data = new Float32Array(n * 15);
   for (let j = 0; j < n; ++j) {
     const a = g.attributes;
     data.set(
@@ -49,8 +49,10 @@ for (const [name, style, density, face] of [
         a.surface.getX(j),
         a.surface.getW(j),
         a.gear.getX(j),
+        a.surface.getY(j),
+        a.surface.getZ(j),
       ],
-      j * 13,
+      j * 15,
     );
   }
   fs.writeFileSync(

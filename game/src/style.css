@@ -1003,3 +1003,38 @@ article * {
     bottom: auto;
   }
 }
+
+/* Amber melee warnings resolve to a bright core at the parry threshold.
+   Matchlocks have a round sight to distinguish them in peripheral vision. */
+.threat {
+  position: absolute;
+  width: clamp(9px, 1.18vh, 15px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: #431707bf;
+  box-shadow:
+    0 0 0 1px #28160c,
+    0 0 6px #000b;
+  color: #ffac54;
+}
+.threat::after,
+.threat::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid;
+  border-radius: inherit;
+}
+.threat::after {
+  opacity: 0.82;
+  transform: scale(var(--approach));
+  box-shadow: 0 0 1px 1px #451407;
+}
+.threat.gun {
+  border-radius: 50%;
+}
+.threat.imminent {
+  background: #fffbd3;
+  color: #ff823e;
+  box-shadow: 0 0 7px 2px #ff973ecc;
+}

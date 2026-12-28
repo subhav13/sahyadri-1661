@@ -1,3 +1,5 @@
+import { FastQuality } from "./quality";
+import { Threats } from "./threat";
 // Lightweight perspective view. Exactly the same Game, controls, animations
 // and camera bearings as the mesh renderer. No WebGL context required.
 import { Game } from "./game";
@@ -17,7 +19,8 @@ const urls = {
   Captain: "./PassCaptain.webp",
   trees: "./tree1.webp",
   crown: "./tree0.webp",
-  road: "./Trail.webp",
+  road: "./PassPath.webp",
+  banks: "./PassBanks.webp",
 };
 type Key = keyof typeof urls;
 type Sprite = {
@@ -27,7 +30,9 @@ type Sprite = {
   px: number;
   body?: Body;
   tree?: boolean;
-  tuft?: number;
+  bank?: number;
+  size?: number;
+  aspect?: number;
 };
 type Spark = {
   x: number;
@@ -37,6 +42,8 @@ type Spark = {
   dy: number;
   dz: number;
   t: number;
+  life: number;
+  steel: boolean;
 };
 function buffer(w: number, h: number) {
   const canvas = document.createElement("canvas");
@@ -54,19 +61,6 @@ function landscape(c: CanvasRenderingContext2D, tree: HTMLImageElement) {
   sky.addColorStop(0.68, "#835639");
   sky.addColorStop(1, "#443129");
   c.fillStyle = sky;
-  c.fillRect(0, 0, w, h);
-  const sun = c.createRadialGradient(
-    w * 0.57,
-    h * 0.12,
-    1,
-    w * 0.57,
-    h * 0.12,
-    h * 0.48,
-  );
-  sun.addColorStop(0, "#fffcdc");
-  sun.addColorStop(0.18, "#ffe5aa");
-  sun.addColorStop(1, "#ffac5100");
-  c.fillStyle = sun;
   c.fillRect(0, 0, w, h);
   for (let row = 0; row < 3; ++row) {
     c.fillStyle = ["#976c4e", "#715342", "#463a30"][row];
@@ -133,56 +127,27 @@ export async function fast(
     tile.drawImage(im, 0, 0, 224, 256);
     return tile.canvas;
   });
-  const dirt = buffer(512, 512);
-  dirt.drawImage(images.road, 0, 0, 512, 512);
-  const dapple = buffer(512, 512);
-  for (let i = 0; i < 14; i++) {
-    const x = 256 + 220 * sin(i * 22.3),
-      y = 256 + 215 * cos(i * 12.1);
-    const shade = dapple.createRadialGradient(x, y, 1, x, y, 85);
-    shade.addColorStop(0, "#0e100c98");
-    shade.addColorStop(1, "#070a0b00");
-    dapple.fillStyle = shade;
-    dapple.fillRect(x - 86, y - 86, 172, 172);
+  // Store prelit ground as packed pixels. A copy per visible sample replaces
+  // per-pixel terrain shading. The coarser mip limits distant shimmer.
+  function terrain(width: number) {
+    const tile = buffer(width, width * 2);
+    tile.drawImage(images.road, 0, 0, width, width * 2);
+    return new Uint32Array(
+      tile.getImageData(0, 0, width, width * 2).data.buffer,
+    );
   }
-  dirt.drawImage(dapple.canvas, 0, 0);
-  // Blend the tile boundary to the opposite edge.
-  for (let n = 0; n < 50; n++) {
-    dirt.globalAlpha = 1 - n / 50;
-    dirt.drawImage(dirt.canvas, 0, 511 - n, 512, 1, 0, n, 512, 1);
-    dirt.drawImage(dirt.canvas, 511 - n, 0, 1, 512, n, 0, 1, 512);
-  }
-  dirt.globalAlpha = 1;
-  const tex = dirt.getImageData(0, 0, 512, 512).data;
-  const floor = buffer(640, 300);
-  const field = floor.createImageData(640, 300);
-  const raw = field.data;
-  const points = new Float32Array(512);
-  for (let i = 0; i < 512; i++)
-    points[i] = sin(i * 0.037) * 0.72 + sin(i * 0.093) * 0.19;
+  const nearMap = terrain(1024),
+    farMap = terrain(256);
+  const floor = buffer(640, 300),
+    field = floor.createImageData(640, 300);
+  const raw = new Uint32Array(field.data.buffer);
+  const embankment = buffer(144, 960);
+  embankment.drawImage(images.banks, 0, 0, 144, 960);
   let lastX = 1e4,
     lastZ = 1e4,
     lastAngle = 9,
     lastRange = 0,
     lastHeight = 0;
-  const grass = buffer(120, 82);
-  for (let i = 0; i < 65; i++) {
-    const x = 60 + sin(i * 1.171) * 37,
-      y = 66 + cos(i * 0.691) * 10;
-    grass.beginPath();
-    grass.moveTo(x, y);
-    grass.quadraticCurveTo(
-      x + sin(i * 0.37) * 10,
-      y - 30,
-      x + sin(i * 0.37) * 24,
-      y - 28 - 22 * sin(i * 0.681),
-    );
-    grass.lineTo(x + 2, y);
-    grass.fillStyle = ["#886235", "#736431", "#4b391d", "#45321c", "#926737"][
-      i % 5
-    ];
-    grass.fill();
-  }
   const shadow = buffer(96, 40),
     fade = shadow.createRadialGradient(48, 0, 2, 48, 0, 46);
   shadow.translate(0, 20);
@@ -191,9 +156,14 @@ export async function fast(
   fade.addColorStop(1, "#1b0f0700");
   shadow.fillStyle = fade;
   shadow.fillRect(0, -50, 96, 100);
+  const quality = new FastQuality();
+  let rescale = false;
   function resize() {
+    rescale = false;
+    const s = Math.min(1, quality.width / innerWidth, 680 / innerHeight);
+    if (Math.round(innerWidth * s) === w && Math.round(innerHeight * s) === h)
+      return;
     lastX = 1e4;
-    const s = Math.min(1, 1040 / innerWidth, 680 / innerHeight);
     canvas.width = w = Math.round(innerWidth * s);
     canvas.height = h = Math.round(innerHeight * s);
     canvas.style.width = "100%";
@@ -210,16 +180,31 @@ export async function fast(
       h * 0.11,
       h * 0.62,
     );
-    light.addColorStop(0, "#fff0b6f5");
-    light.addColorStop(0.34, "#ffb24155");
+    light.addColorStop(0, "#fffedaff");
+    light.addColorStop(0.065, "#ffecb7d8");
+    light.addColorStop(0.32, "#ffb24151");
     light.addColorStop(1, "#ffbd4e00");
     glow.fillStyle = light;
     glow.fillRect(0, 0, w, h * 0.75);
+    // Shafts meet at the directional light and fade before the fight.
+    const veil = glow.createLinearGradient(0, 0.11 * h, 0, 0.53 * h);
+    veil.addColorStop(0, "#ffedb716");
+    veil.addColorStop(1, "#ffdf9000");
+    glow.fillStyle = veil;
+    for (let i = 1; i < 22; i++) {
+      const dx = sin(i * 13.81) * 0.73;
+      glow.beginPath();
+      glow.moveTo(w * 0.57, h * 0.09);
+      glow.lineTo(w * 0.57 + h * dx, h * 0.57);
+      glow.lineTo(w * 0.57 + h * (dx + 0.026 + 0.021 * cos(i)), h * 0.57);
+      glow.fill();
+    }
   }
   resize();
   window.addEventListener("resize", resize);
   const ui = new UI(g, canvas, params),
     target = document.getElementById("mark")!;
+  const threats = new Threats();
   const sparks: Spark[] = [];
   let angle = 0,
     kick = 0,
@@ -227,23 +212,32 @@ export async function fast(
   g.event = (event, b) => {
     sound(event, b);
     if (
-      !["hit", "heavy", "parry", "counter", "break", "rain", "rout"].includes(
+      !["hit", "heavy", "parry", "counter", "break", "guard", "rout"].includes(
         event,
       )
     )
       return;
     kick = event === "hit" ? 0.4 : 1;
     if (event === "parry" || event === "hit") g.input.rumble(event === "parry");
-    for (let j = 0; j < 13; j++) {
-      const t = j * 2.39;
+    const steel = event === "guard" || event === "parry" || event === "counter";
+    const intensity = event === "parry" ? 1.6 : event === "heavy" ? 1.28 : 1;
+    const axis = b === g.h ? b.a : Math.atan2(b.x - g.h.x, b.z - g.h.z);
+    const reach = b === g.h ? 0.52 : -0.29;
+    const count = steel ? 14 : event === "heavy" ? 7 : 5;
+    for (let j = 0; j < count && sparks.length < 126; j++) {
+      const t = axis + sin(j * 7.6 + b.id) * 1.24;
+      const speed = (2 + 1.42 * sin(j * 4.21)) * intensity;
+      const life = 0.14 + (0.12 * (j % 6)) / 5;
       sparks.push({
-        x: b.x,
-        z: b.z,
-        y: 1.1,
-        dx: cos(t) * 3,
-        dz: sin(t) * 3,
-        dy: 1 + 2 * cos(j * 4.3),
-        t: 0.3 + j * 0.013,
+        x: b.x + sin(axis) * reach,
+        z: b.z + cos(axis) * reach,
+        y: 1.16 + b.y,
+        dx: sin(t) * speed,
+        dz: cos(t) * speed,
+        dy: 1.2 + 1.95 * cos(j * 3.21),
+        t: life,
+        life,
+        steel,
       });
     }
   };
@@ -289,13 +283,13 @@ export async function fast(
     a.body = b;
     sprites.push(a);
   }
-  function ground(c: CanvasRenderingContext2D) {
+  function ground(c: CanvasRenderingContext2D, yaw: number) {
     // Inverse-project the soil into a reusable texture once per camera move.
     // A single sample per pixel keeps the perspective continuous at the horizon.
     if (
       Math.abs(g.h.x - lastX) < 0.044 &&
       Math.abs(g.h.z - lastZ) < 0.044 &&
-      Math.abs(diff(lastAngle, angle)) < 0.012 &&
+      Math.abs(diff(lastAngle, yaw)) < 0.003 &&
       Math.abs(lastRange - range) < 0.06 &&
       Math.abs(lastHeight - eye) < 0.035 &&
       g.stage > 0
@@ -306,7 +300,7 @@ export async function fast(
     {
       lastX = g.h.x;
       lastZ = g.h.z;
-      lastAngle = angle;
+      lastAngle = yaw;
       lastRange = range;
       lastHeight = eye;
       let i = 0;
@@ -319,101 +313,123 @@ export async function fast(
           delZ = (-s * w) / 640 / px;
         let X = g.h.x + s * z - (co * middle) / px,
           Z = g.h.z + co * z + (s * middle) / px;
-        const fog = clamp((D - 6) * 0.028, 0, 0.98),
-          blend = clamp((j - 1) / 34, 0, 1);
-        const sunlight = clamp((y / h - 0.52) * 0.98, 0, 0.55);
+        const coarse = D > 17,
+          map = coarse ? farMap : nearMap,
+          shift = coarse ? 8 : 10,
+          mask = (1 << shift) - 1;
+        const scale = coarse ? 8 : 32;
         for (let k = 0; k < 640; k++, X += delX, Z += delZ) {
-          const idx =
-            ((((Z * 89) | 0) & 511) * 512 + (((X * 89) | 0) & 511)) * 4;
-          const grain = tex[idx + 2] * 0.008;
-          const lane = Math.abs(X + points[((Z * 12) | 0) & 511] + grain);
-          const bank = clamp((lane - 2.9) * 0.25, 0, 1);
-          const rut = clamp(1 - Math.abs(lane - 1.12) * 3, 0, 1);
-          const tone =
-            (1 - sunlight) * (1 - fog) * (1.67 - 0.37 * bank - 0.28 * rut);
-          raw[i++] = tex[idx] * tone * (1 - 0.27 * bank) + fog * 210;
-          raw[i++] = tex[idx + 1] * tone * (1 + 0.19 * bank) + fog * 160;
-          raw[i++] = tex[idx + 2] * tone * (1 - 0.14 * bank) + fog * 119;
-          raw[i++] = 255 * blend;
+          raw[i++] =
+            map[
+              (((Z * scale + 4096) & (2 * mask + 1)) << shift) +
+                (((X + 16) * scale + 4096) & mask)
+            ];
         }
       }
       floor.putImageData(field, 0, 0);
     }
     c.drawImage(floor.canvas, 0, h * 0.202, w, h * 0.798);
     c.restore();
-    const haze = c.createLinearGradient(0, h * 0.22, 0, h);
-    haze.addColorStop(0, "#ffc27440");
-    haze.addColorStop(0.55, "#d07d1a0b");
-    haze.addColorStop(1, "#160e0c59");
+    const haze = c.createLinearGradient(0, h * 0.12, 0, h);
+    haze.addColorStop(0, "#d19c6200");
+    haze.addColorStop(0.091, "#daaa73");
+    haze.addColorStop(0.17, "#edb06eb3");
+    haze.addColorStop(0.3, "#e3a76638");
+    haze.addColorStop(0.56, "#3d405005");
+    haze.addColorStop(1, "#0c101943");
     c.fillStyle = haze;
-    c.fillRect(0, h * 0.22, w, h * 0.78);
+    c.fillRect(0, h * 0.12, w, h * 0.88);
     sprites.length = 0;
-    for (let i = -10; i < 38; i++)
-      for (let side of [-1, 1]) {
-        const z = Math.floor(g.h.z / 1.75) * 1.75 + i * 1.75,
-          n = side * z;
-        const a = project(
-          side * (10 + 2.8 * cos(n * 3.91)),
-          z + sin(n * 3.52) * 1.2,
-        );
-        if (
-          a.d > range - 1 &&
-          a.d < 46 &&
-          a.x > -a.px * 5 &&
-          a.x < w + a.px * 5
+    // Deterministic scatter in world cells. Keep the same scenery on backtracking.
+    for (let i = -24; i <= 24; i++)
+      for (const side of [-1, 1]) {
+        const cell = Math.floor(g.h.z / 2) + i,
+          n = side * cell * 4.119 + side * 2.75;
+        const z = 2 * cell + sin(n) * 0.95,
+          sway = cos(n * 1.742);
+        function prop(
+          offset: number,
+          dz: number,
+          kind: number,
+          width: number,
+          aspect: number,
         ) {
-          a.tree = side > 0;
+          const a = project(side * offset, z + dz);
+          if (
+            a.d < range - 2 ||
+            a.d > 45 ||
+            a.x < -0.54 * width * a.px ||
+            a.x > w + 0.54 * width * a.px
+          )
+            return;
+          a.size = width;
+          a.aspect = aspect;
+          if (kind < 0) a.tree = sway > 0;
+          else a.bank = kind * 2 + (sin(n * 5.56 + kind) > 0 ? 1 : 0);
           sprites.push(a);
         }
-        for (let j = 0; j < 3; j++) {
-          const tu = project(
-            side * (6.4 + 2.1 * sin(n + j * 7.3)),
-            z + j * 0.49,
-          );
-          if (
-            tu.d > range - 3 &&
-            tu.d < 27 &&
-            tu.x > -tu.px &&
-            tu.x < w + tu.px
-          ) {
-            tu.tuft = 0.68 + 0.31 * cos(n * 5 + j);
-            sprites.push(tu);
-          }
-        }
+        if (cell % 3 === 0)
+          prop(17 + sway, 0, 0, 11 + 2 * cos(n), 0.7 + 0.18 * sin(n));
+        const span = 11 + 3 * sway + 1.7 * sin(n * 3.62);
+        prop(11.9 + 2.9 * sin(n * 5.31), 0, -1, span, 1.2);
+        if (Math.abs(i) > 15) continue;
+        if (cell % 2 === 0)
+          prop(8.8 + 1.58 * sway, 0, 1, 2.8 + 1.85 * sin(n * 7), 0.67);
+        if (cell % 7 === 0) prop(7.85 + sin(n), 1.1, 4, 3.4, 0.39);
+        prop(6.8 + 1.56 * cos(n * 9), 0.35, 2, 1.82 + 0.69 * sway, 0.64);
+        prop(4.85 + 1.4 * sin(n * 8), -0.58, 3, 0.42 + 0.18 * sway, 1.5);
+        prop(5.8 + 1.21 * sway, 0.68, 3, 0.52 + 0.21 * sin(n), 1.45);
       }
     sprites.sort((a, b) => b.d - a.d);
     for (const a of sprites) {
       const { d, px, x, y } = a;
-      const fog = clamp(1 - (d - 9) * 0.034, 0.095, 1);
-      if (a.tuft) {
-        c.globalAlpha = 0.8 * fog;
+      const fog = clamp(1 - (d - 10) * 0.031, 0.09, 1);
+      const width = px * a.size!,
+        height = width * a.aspect!,
+        bank = a.bank;
+      c.globalAlpha = bank === 6 || bank === 7 ? 0.56 * fog : fog;
+      const radius = bank === undefined ? px * 1.75 : width * 0.51;
+      c.drawImage(
+        shadow.canvas,
+        x - radius,
+        y - radius * 0.26,
+        radius * 2,
+        radius * 0.52,
+      );
+      if (bank !== undefined) {
+        const source = width < 185 ? embankment.canvas : images.banks;
+        const sh = source.height / 10;
         c.drawImage(
-          grass.canvas,
-          x - px * 0.51,
-          y - px * 0.48 * a.tuft,
-          px * 0.91,
-          px * 0.58 * a.tuft,
+          source,
+          0,
+          bank * sh,
+          source.width,
+          sh,
+          x - width * 0.5,
+          y - height * 0.91,
+          width,
+          height,
         );
       } else {
-        const sz = px * (10.8 + (a.tree ? 2 : 0));
-        c.globalAlpha = fog;
-        c.drawImage(
-          shadow.canvas,
-          x - px * 1.4,
-          y - px * 0.48,
-          px * 3.4,
-          px * 1.2,
-        );
         const texture =
-          sz < 385
+          height < 500
             ? treeSmall[a.tree ? 0 : 1]
             : a.tree
               ? images.trees
               : images.crown;
-        c.drawImage(texture, x - 0.44 * sz, y - sz * 0.977, 0.88 * sz, sz);
+        c.drawImage(
+          texture,
+          x - 0.5 * width,
+          y - height * 0.975,
+          width,
+          height,
+        );
       }
     }
     c.globalAlpha = 1;
+    const sunX = middle + f * Math.tan(diff(0.15, yaw));
+    if (Math.abs(diff(0.15, yaw)) < 1.35)
+      c.drawImage(glow.canvas, sunX - w * 0.57, 0);
   }
   function draw(dt: number) {
     const hero = g.h;
@@ -424,12 +440,12 @@ export async function fast(
     const yaw = intro ? pi * pull : angle;
     s = sin(yaw);
     co = cos(yaw);
-    eye = 3.93 + spread + g.input.pitch * 2 + pull * 4;
+    eye = 3.18 + spread + g.input.pitch * 2 + pull * 4;
     f = h * 1.02;
-    range = 6.05 + spread * 3 + pull * 7;
-    horizon = h * 0.112;
+    range = 5.28 + spread * 2.15 + pull * 7;
+    horizon = h * 0.135;
     middle = w * 0.47 + (settings.shake ? sin(g.time * 74) * kick * 5 : 0);
-    ground(back);
+    ground(back, yaw);
     c.drawImage(back.canvas, 0, 0);
     sprites.length = 0;
     for (const b of g.units) add(b);
@@ -439,6 +455,22 @@ export async function fast(
     for (const a of sprites) {
       if (!a.body || a.d > 18) continue;
       const { x, y, px } = a;
+      const cast = project(a.body.x - 0.45, a.body.z - 1.32);
+      const len = Math.hypot(cast.x - x, cast.y - y);
+      if (len > 1 && a.body.hp > 0 && a.d < 12) {
+        c.save();
+        c.globalAlpha = 0.47;
+        c.translate(x, y);
+        c.rotate(Math.atan2(cast.y - y, cast.x - x));
+        c.drawImage(
+          shadow.canvas,
+          -0.6 * len,
+          -0.48 * px,
+          len * 3.3,
+          0.96 * px,
+        );
+        c.restore();
+      }
       c.drawImage(
         shadow.canvas,
         x - px * 0.71,
@@ -459,7 +491,13 @@ export async function fast(
     }
     for (const a of sprites) {
       const { body: b, x, y, px, d } = a;
-      c.globalAlpha = clamp(1 - (d - 10) * 0.025, 0.12, 1);
+      c.globalAlpha = clamp(1 - (d - 7) * 0.038, 0.12, 1);
+      if (b !== hero && d < range - 0.2)
+        c.globalAlpha *= clamp(
+          (Math.abs(x - middle) / px - 0.65) * 1.5,
+          0.12,
+          1,
+        );
       if (!b) continue;
       const lead = b.kind === 3 || b.kind === 4;
       const sheet =
@@ -511,15 +549,7 @@ export async function fast(
         target.style.top = ((y - 1.48 * px) / h) * 100 + "%";
         target.classList.toggle("riposte", b === g.counter);
       }
-      if (b.state === "wind") {
-        c.fillStyle = b.t < 0.18 ? "#fff7a4" : "#ee5923";
-        c.save();
-        c.translate(x, y - 2.28 * px);
-        c.rotate(pi / 4);
-        const u = clamp(px * 0.15, 5, 16);
-        c.fillRect(-u / 2, -u / 2, u, u);
-        c.restore();
-      }
+      if (b.state === "wind") threats.place(b, x / w, (y - 2.19 * px) / h);
       if (
         b.state === "strike" ||
         b.state === "sweep" ||
@@ -542,8 +572,37 @@ export async function fast(
         c.stroke();
       }
     }
+    threats.finish();
     c.globalAlpha = 1;
-    c.drawImage(glow.canvas, 0, 0);
+    // Timed to the simulation's volley landing. Thin bright fletching is
+    // visible against a dark canopy and dark wood against dawn haze.
+    if (hero.volleyT > 0 && hero.volleyT < 0.62) {
+      const t = hero.volleyT;
+      c.save();
+      c.globalAlpha = clamp((0.62 - t) * 7, 0, 0.92);
+      for (let j = 0; j < 42; j++) {
+        const r = 4.85 * Math.sqrt((j + 0.5) / 42),
+          a = j * 2.4;
+        const x = hero.tx + sin(a) * r - 12 * t,
+          z = hero.tz + cos(a) * r;
+        const y = 0.12 + 16 * t + 6 * t * t;
+        const q = project(x, z, y),
+          tip = project(x - 0.48, z, y + 0.72);
+        if (q.d < 2 || q.y < 0) continue;
+        c.strokeStyle = "#321e12";
+        c.lineWidth = clamp(q.px * 0.029, 1.1, 2.2);
+        c.beginPath();
+        c.moveTo(q.x, q.y);
+        c.lineTo(tip.x, tip.y);
+        c.stroke();
+        c.strokeStyle = "#ffedb9";
+        c.beginPath();
+        c.moveTo(tip.x, tip.y);
+        c.lineTo(tip.x + 0.14 * q.px, tip.y + 0.21 * q.px);
+        c.stroke();
+      }
+      c.restore();
+    }
     for (let i = sparks.length - 1; i >= 0; i--) {
       const e = sparks[i];
       e.t -= dt;
@@ -557,10 +616,21 @@ export async function fast(
       e.dy -= dt * 10;
       const p = project(e.x, e.z, e.y);
       if (p.d > 2) {
-        c.fillStyle = "#ffe09b";
-        c.fillRect(p.x, p.y, 1 + e.t * 6, 2 + e.t * 9);
+        const tail = project(
+          e.x - e.dx * 0.035,
+          e.z - e.dz * 0.035,
+          e.y - e.dy * 0.035,
+        );
+        c.globalAlpha = e.t / e.life;
+        c.strokeStyle = e.steel ? "#faffff" : "#ffb648";
+        c.lineWidth = clamp(p.px * 0.032, 1, 3);
+        c.beginPath();
+        c.moveTo(p.x, p.y);
+        c.lineTo(tail.x, tail.y);
+        c.stroke();
       }
     }
+    c.globalAlpha = 1;
     kick = Math.max(0, kick - dt * 4);
   }
   let clock = 0,
@@ -576,7 +646,9 @@ export async function fast(
     g.input.poll(dt, g.status === "play" && !g.paused);
     if (g.status === "menu") {
       ui.draw(0, 0, 1);
-      angle = 0;
+      angle = kick = 0;
+      sparks.length = 0;
+      threats.finish();
       return;
     }
     clock += dt;
@@ -586,12 +658,14 @@ export async function fast(
     }
     if (!g.paused && !ui.mode) {
       target.hidden = true;
+      if (rescale) resize();
       draw(dt);
       ambience(g);
       framesDrawn++;
       elapsed += actual;
       if (elapsed > 0.5) {
         fps = framesDrawn / elapsed;
+        rescale = quality.sample(fps);
         elapsed = framesDrawn = 0;
       }
     }
