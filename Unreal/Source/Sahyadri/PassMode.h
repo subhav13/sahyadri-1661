@@ -28,6 +28,7 @@ class SAHYADRI_API APassPawn : public APawn
     const Pass::Fight &GetFight() const { return Fight; }
     bool Ready() const { return Hero && !Foes.IsEmpty(); }
     bool Paused() const { return bPaused; }
+    FVector ThreatMarker(int32 Index) const;
     float LookYaw() const { return AimYaw; }
 
   private:

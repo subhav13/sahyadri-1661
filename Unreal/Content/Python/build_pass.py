@@ -357,6 +357,7 @@ def build():
     fog = spawn(ue.ExponentialHeightFog, (0,0,80)).get_component_by_class(ue.ExponentialHeightFogComponent)
     configure(fog, fog_density=.036, fog_height_falloff=.39, enable_volumetric_fog=True,
               volumetric_fog_distance=7400., volumetric_fog_scattering_distribution=.51)
+    runpy.run_path(str(src.parent / "Content/Python/pass_dawn.py"))["dress"]()
     if not levels.save_current_level():
         raise RuntimeError('Could not save ' + level)
     ue.log('FirstLight saved. Press Play in the editor.')

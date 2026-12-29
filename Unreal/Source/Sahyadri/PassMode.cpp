@@ -1,5 +1,6 @@
 #include "PassMode.h"
 #include "PassRun.h"
+#include "Algo/Sort.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Animation/SkeletalMeshActor.h"
@@ -30,6 +31,22 @@ APassPawn::APassPawn()
     Eye = CreateDefaultSubobject<UCameraComponent>(TEXT("Shoulder"));
     SetRootComponent(Eye);
     Eye->FieldOfView = 78;
+    // Protect white cotton in direct sun and keep the shaded column legible.
+    auto &Grade = Eye->PostProcessSettings;
+    Grade.bOverride_AutoExposureBias = true;
+    Grade.AutoExposureBias = -.36f;
+    Grade.bOverride_LocalExposureHighlightContrastScale = true;
+    Grade.LocalExposureHighlightContrastScale = .67f;
+    Grade.bOverride_LocalExposureShadowContrastScale = true;
+    Grade.LocalExposureShadowContrastScale = .78f;
+    Grade.bOverride_ColorContrast = true;
+    Grade.ColorContrast = FVector4(1.015, 1.025, 1.015, 1.);
+    Grade.bOverride_ColorGainShadows = true;
+    Grade.ColorGainShadows = FVector4(.90, .98, 1.04, 1.);
+    Grade.bOverride_BloomIntensity = true;
+    Grade.BloomIntensity = .24f;
+    Grade.bOverride_VignetteIntensity = true;
+    Grade.VignetteIntensity = .42f;
 }
 
 FVector APassPawn::InPass(Pass::Vec Point, double Height) const
@@ -91,7 +108,7 @@ void APassPawn::BeginPlay()
             Foes.Add(*It);
     }
     // Stable front-to-back order independent of how the map was loaded.
-    Foes.Sort([](const TObjectPtr<ASkeletalMeshActor> &A, const TObjectPtr<ASkeletalMeshActor> &B) {
+    Algo::Sort(Foes, [](const TObjectPtr<ASkeletalMeshActor> &A, const TObjectPtr<ASkeletalMeshActor> &B) {
         const FVector L = A->GetActorLocation(), R = B->GetActorLocation();
         return L.X == R.X ? L.Y < R.Y : L.X < R.X;
     });
@@ -255,6 +272,11 @@ void APassPawn::Present(float Dt)
     SetActorLocationAndRotation(Pivot + Back * (Arm - Kick), Look);
 }
 
+FVector APassPawn::ThreatMarker(int32 Index) const
+{
+    return Foes[Index]->GetActorLocation() + FVector(0, 0, 212);
+}
+
 void APassHUD::DrawHUD()
 {
     Super::DrawHUD();
@@ -269,7 +291,11 @@ void APassHUD::DrawHUD()
     auto Center = [&](const FString &Text, float Y, FLinearColor Color, float Size) {
         float Width, Height;
         GetTextSize(Text, Width, Height, nullptr, Size * Scale);
-        DrawText(Text, Ink, (W - Width) * .5f + 1, Y + 2, nullptr, Size * Scale);
+        // A narrow backing follows the measured label and keeps warning
+        // text readable even when the camera swings across a sunlit rock.
+        const float Pad = 12.f * Scale;
+        DrawRect(Ink, (W - Width) * .5f - Pad, Y - .43f * Pad, Width + 2.f * Pad, Height + .86f * Pad);
+        DrawText(Text, FLinearColor::Black, (W - Width) * .5f + 1, Y + 1, nullptr, Size * Scale);
         DrawText(Text, Color, (W - Width) * .5f, Y, nullptr, Size * Scale);
     };
     if (!Pawn->Ready())
@@ -291,7 +317,7 @@ void APassHUD::DrawHUD()
     }
     Center(FString::Printf(TEXT("HOLD THE PASS      %02d     /     %d surrendered"),
                            (Pass::Fight::Limit - G.tick + 59) / 60, G.yielded),
-           H * .045f, Ivory, 1.17f);
+           H * .045f, Ivory, 1.31f);
     const float X = W * .044f, Y = H * .898f;
     DrawRect(Ink, X - 2, Y - 2, 202 * Scale + 4, 17 * Scale + 4);
     DrawRect(FLinearColor(.75f, .145f, .052f), X, Y, 2.02f * Scale * G.hp, 9 * Scale);
@@ -305,8 +331,23 @@ void APassHUD::DrawHUD()
         const FLinearColor Warning = S.timer <= 11 ? Ivory : Gold;
         DrawRect(Ink, Pos - 32 * Scale, .73f * H, 64 * Scale, 5 * Scale);
         DrawRect(Warning, Pos - 32 * Scale, .73f * H, 64 * Scale * S.timer / S.duration, 5 * Scale);
-        if (S.timer <= 11)
-            Center(TEXT("PARRY"), .76f * H, Ivory, 1.1f);
+        // Anchor the closing diamond to the soldier winding up, while the
+        // bar below still communicates the bearing of an offscreen attack.
+        const FVector Head = Project(Pawn->ThreatMarker(Threat));
+        const float Radius = Scale * (6.f + 8.f * S.timer / S.duration);
+        if (Head.Z > 0 && Head.X > Radius && Head.X < W - Radius &&
+            Head.Y > H * .11f && Head.Y < H * .85f && FMath::Abs(Offset) < 1.38f)
+        {
+            const float HX = Head.X, HY = Head.Y;
+            for (float Side : {-1.f, 1.f})
+                for (float End : {-1.f, 1.f})
+                {
+                    DrawLine(HX, HY + Radius * End, HX + Radius * Side, HY, Ink, 4.f * Scale);
+                    DrawLine(HX, HY + Radius * End, HX + Radius * Side, HY, Warning, 1.7f * Scale);
+                }
+        }
+        if (S.timer <= 11 && G.cue != Pass::Cue::Parry)
+            Center(TEXT("PARRY"), .76f * H, Ivory, 1.25f);
     }
     const TCHAR *Message = nullptr;
     switch (G.cue)
@@ -331,7 +372,7 @@ void APassHUD::DrawHUD()
     }
     if (Message)
         Center(Message, .82f * H, Gold, 1.27f);
-    if (G.tick < 540)
+    if (G.tick < 300)
         Center(TEXT("WASD  Move     LMB  Strike     RMB  Guard     Q  Shove     F  Sweep     Space  Dodge    "
                     " T  Focus     C  Camera assist     P  Pause"),
                H * .955f, Ivory, .97f);

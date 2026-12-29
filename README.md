@@ -18,16 +18,24 @@ Both clips show the running browser game with a fixed capture clock. Fast view u
 
 ![Godot title screen rendered in the game](docs/images/Godot-title.png)
 
-**[Watch the 10-second Godot fight](docs/images/FirstLight.mp4)** · [Play or build](Godot/README.md) · [Blender Cycles character study](Blender/Dawn.png) · [See the playable WebGL opening](docs/images/DawnWeb.jpg) and [the low preset in combat](docs/images/HoldWeb.jpg). The Unreal build still needs an editor run.
+**[Watch the 10-second Godot fight](docs/images/FirstLight.mp4)** · [Play or build](Godot/README.md) · [Blender Cycles character study](Blender/Dawn.png) · [See the playable WebGL opening](docs/images/DawnWeb.jpg) and [the low preset in combat](docs/images/HoldWeb.jpg). The native Unreal survival encounter runs separately on Linux.
 
 **[Pass at Dawn](docs/DAWN.md)** · [Game design](docs/DESIGN.md) · [Replay and testing](docs/REVIEW.md) · [UE setup](Unreal/README.md) · [Credits](game/CREDITS.md)
+
+## Unreal gameplay
+
+[Watch the 30-second fight](docs/images/Sahyadri-Unreal.mp4) · [GPU measurements and capture method](docs/UNREAL-RUN.md) · [Run it on Voyager](Unreal/README.md#experimental-voyager-linux-run)
+
+![Standalone Unreal fight in FirstLight](docs/images/Sahyadri-Unreal.jpg)
+
+Unreal Engine 5.9.0 ran the C++ survival encounter with 112 opponents. An automated pilot used the combat controls, with a separate time measurement and fixed-step capture. The public browser version uses its own renderer.
 
 ## What you have
 
 | Path | Status |
 |---|---|
 | [Godot](Godot) | Standalone native game. A 90-second fight with 112 opponents, shield counters, captain morale, a live demo and original sound effects. |
-| [Unreal](Unreal) | UE 5.5 C++ survival prototype. Includes project, native source, editor Python level builder, four skeletal FBXs, six environment FBXs, trees, textures and animation metadata. Needs compilation and editor testing. |
+| [Unreal](Unreal) | UE 5.5 C++ survival prototype. Includes project, native source, editor Python level builder, four skeletal FBXs, six environment FBXs, trees, textures and animation metadata. Built and run with the Linux UE 5.9 beta profile. Win64 and UE 5.5 remain unverified. |
 | [game](game) | TypeScript campaign and score mode with WebGL 2 and Canvas renderers. Its combat, rules, UI and replay are the references for the native version. |
 | [Blender](Blender) | Open [Dawn.blend](Blender/Dawn.blend) for the revised cast. The older Rig and Cast scenes remain as editable sources and comparisons. |
 | [game/art](game/art) | Procedural character, scene and export scripts. They can overwrite generated outputs. Run on a work branch or scratch checkout. |

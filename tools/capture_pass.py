@@ -29,7 +29,7 @@ def read(*args):
     return subprocess.check_output(args, text=True, cwd=ROOT, timeout=120).strip()
 
 
-def commands(ue, out, windows):
+def commands(ue, out, windows, voyager=False):
     engine = ue / 'Engine'
     stage = out / 'Unreal'
     project = str(stage / 'Sahyadri.uproject')
@@ -38,13 +38,17 @@ def commands(ue, out, windows):
     exe = engine / 'Binaries' / target / ('UnrealEditor.exe' if windows else 'UnrealEditor')
     common = ['-unattended', '-nop4', '-nosplash', '-nosound', '-RenderOffscreen',
               '-NoVSync', '-d3d12' if windows else '-vulkan', '-sm6', '-NoScreenMessages']
+    # Use the provider's shader cache and avoid starting Zen in the GPU box.
+    editor = ['/usr/local/bin/ue', 'editor'] if voyager else [str(exe)]
+    if voyager:
+        common.append('-corelimit=8')
     yield 'build', [str(build), 'SahyadriEditor', target, 'Development', '-Project=' + project,
                     '-WaitMutex', '-NoHotReloadFromIDE']
-    yield 'import', [str(exe), project, *common, '-abslog=' + str(out / 'import.log'),
+    yield 'import', [*editor, project, *common, '-abslog=' + str(out / 'import.log'),
                      '-ExecutePythonScript=' + str(stage / 'Content/Python/build_pass.py')]
     for mode in ['Benchmark', 'Capture']:
         name = mode.lower()
-        yield name, [str(exe), project, '/Game/Pass/FirstLight', '-game', *common, '-windowed',
+        yield name, [*editor, project, '/Game/Pass/FirstLight', '-game', *common, '-windowed',
                      '-ForceRes', f'-ResX={WIDTH}', f'-ResY={HEIGHT}', '-Pass' + mode,
                      '-ExecCmds=r.ScreenPercentage 100,r.ScreenshotDelegate 1',
                      '-abslog=' + str(out / (name + '.log'))]
@@ -224,7 +228,7 @@ def main():
     args = parser.parse_args()
     require(not args.voyager_beta or sys.platform == 'linux', 'Voyager beta requires Linux')
     ue, out = args.ue.resolve(), args.out.resolve()
-    plan = list(commands(ue, out, os.name == 'nt'))
+    plan = list(commands(ue, out, os.name == 'nt', args.voyager_beta))
     if args.dry_run:
         if args.voyager_beta:
             print('Linux UE 5.9.0 beta, latest target settings, Nanite off in the build copy')

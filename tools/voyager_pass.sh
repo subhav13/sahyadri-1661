@@ -16,7 +16,10 @@ if [[ $(id -u) == 0 ]]; then
     echo 'Run as the unprivileged editor user with write access to the output parent.' >&2
     exit 2
 fi
-for tool in python3 ffmpeg ffprobe git nvidia-smi timeout; do
+# Voyager's editor wrapper keeps an exclusive project lock. Keep the lock
+# with the parent so editor helper processes cannot hold it across stages.
+export UE_SESSION_DIR="${UE_SESSION_DIR:-${XDG_RUNTIME_DIR:-$HOME}}"
+for tool in ue python3 ffmpeg ffprobe git nvidia-smi timeout; do
     command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 2; }
 done
 # Limit the entire capture pipeline, not each job independently.

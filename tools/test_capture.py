@@ -16,6 +16,11 @@ class CaptureTests(unittest.TestCase):
         beta = dict(MajorVersion=5, MinorVersion=9, PatchVersion=0)
         cap.check_engine(native, False)
         cap.check_engine(beta, True)
+        plan = dict(cap.commands(Path('/opt/UnrealEngine'), Path('/project/out'), False, True))
+        for stage in ('import', 'benchmark', 'capture'):
+            self.assertEqual(plan[stage][:2], ['/usr/local/bin/ue', 'editor'])
+            self.assertIn('-corelimit=8', plan[stage])
+            self.assertIn('-vulkan', plan[stage])
         for engine, profile in [(native, True), (beta, False), (dict(beta, PatchVersion=1), True)]:
             with self.assertRaises(ValueError):
                 cap.check_engine(engine, profile)
