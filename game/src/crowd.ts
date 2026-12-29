@@ -1,3 +1,4 @@
+import { mesh } from "./meshes";
 import { costume } from "./characters";
 
 import { mist, surface } from "./light";
@@ -272,7 +273,19 @@ export class Batch {
     const geo = new T.InstancedBufferGeometry();
     const source =
       level === 0 || level > 2
-        ? costume(hero, level, lite)
+        ? costume(
+            hero,
+            level,
+            mesh(
+              hero
+                ? "officer"
+                : level === 3
+                  ? "captain"
+                  : level === 4
+                    ? "scout"
+                    : "guard",
+            ),
+          )
         : distantGuard(level);
     if (!source.attributes.surface)
       source.setAttribute(
@@ -328,15 +341,27 @@ export class Batch {
  gloss=surface.x;rough=surface.y;ao=surface.z;materialId=surface.w;
  #endif
  int j=int(part.w)*4,i=int(meta.x);
+ #if DETAILED == 0
+ mat4 b=bone(j,int(meta.x+.5));
+ #else
  mat4 b=bone(j,i)*(1.-fract(meta.x))+bone(j,i+1)*fract(meta.x);
+ #endif
  #if DETAILED == 1
  if(motion.y>0. && part.w!=12.){
   mat4 old=bone(j,int(motion.x));
   b=old*motion.y+b*(1.-motion.y);
  }
+ if(materialId==9.){
+  float blink=max(0.,1.-abs(mod(seconds+meta.y*29.,3.67)-1.61)*11.);
+  local.y-=blink*part.z*.009;
+ }
  if(part.w==2.){
   float r=motion.z;
   local.xz=mat2(cos(r),sin(r),-sin(r),cos(r))*local.xz;
+ }
+ // The folded collar should clear the jaw when turning towards the pass.
+ if(part.w==1. && local.y>.4 && (materialId==5. || materialId==8.)){
+  local.y-=.048*smoothstep(.4,.6,local.y)*smoothstep(-.055,.1,-local.z);
  }
  if(part.w==1.&&local.y<-.03){
   float hem=smoothstep(.03,.42,-local.y);
@@ -365,7 +390,7 @@ export class Batch {
  if(part.w==1.&&local.y<0.)local.z+=.057*cos(meta.x*.33+local.x*9.)*local.y;
  P=pos.xyz+rot*(b*vec4(local,1.)).xyz*meta.y;
  N=rot*mat3(b)*normal;
- if(materialId==9.)local=rest;
+ if(materialId==9.)local=vec3(part.xy,rest.z);
  v=part.rgb;
  if(materialId==1.||(abs(part.b-.184)<.01&&part.r<.11)){
  float dye=fract(meta.y*371.);
@@ -384,18 +409,26 @@ ${mist}
  varying float gloss,rough,ao,joint;flat varying float materialId;
  float square(float a){return a*a;}
  void main(){
- vec3 n=normalize(N),view=normalize(cameraPosition-P),l=normalize(vec3(.33,.38,-1.));
+ vec3 n=normalize(N),view=normalize(cameraPosition-P),l=normalize(vec3(.27,.48,-1.));
  if(dot(n,view)<0.)n=-n;
+ // Warm light wraps around thin edges, attenuated by local occlusion.
+ float wrap=max(0.,.42-dot(n,l))*(1.-smoothstep(-.8,-.1,dot(n,l)));
+ float thin=pow(1.-clamp(dot(n,view),0.,1.),2.)*max(0.,dot(-view,l));
+ vec3 scatter=vec3(.35,.085,.033)*thin*wrap*ao;
  float occlusion=ao;
  float textile=1.-step(.4,gloss);
  vec3 pigment=v;
  #if LITE == 1
- // Software rasterizers struggle with dependent texture reads. Retain the
- // baked occlusion, face atlases, highlights and the original dye palette.
+ // Keep the lighter shader, including the materials that read in close-up.
+ #if OFFICER == 1
+ vec2 detailUv=local.xy*2.4+local.z*vec2(.83,1.2);
+ float detail=texture2D(metal,detailUv).r;
+ float weave=texture2D(cloth,detailUv).r;
+ if(materialId!=9.)pigment*=mix(.69+weave*.95,.42+detail*1.05,gloss);
+ #endif
  if(materialId==9.){
-    vec2 face=vec2(.5-local.x*(OFFICER==1?3.95:4.14),.592+(local.y-.084)*4.96+.078*clamp((.022-local.y)/.055,0.,1.));
-    face=clamp(face,vec2(.079,.035),vec2(.921,.96));
-    #if OFFICER == 0
+    vec2 face=local.xy;
+   #if OFFICER == 0
     face.x=(face.x+float(FACE))/3.;
     #endif
     pigment=texture2D(faceMap,face).rgb;
@@ -405,9 +438,16 @@ ${mist}
  float rim=1.-clamp(dot(n,view),0.,1.);
  vec3 key=vec3(1.,.62,.32);
  vec3 ambient=mix(vec3(.28,.21,.15),vec3(.58,.65,.81),.5+.5*n.y);
- float spec=pow(max(dot(normalize(view+l),n),0.),24.);
+ float spec=pow(max(dot(normalize(view+l),n),0.),mix(48.,9.,rough));
  vec3 col=(ambient+key*(1.8*nl+rim*rim*.27))*pigment;
  col+=gloss*(key*spec+pigment*(rim*rim*.85+.16));
+ if(materialId==9.)col=pigment*(.61+ambient*.61+key*nl*.69)+vec3(.05*spec);
+ if(materialId==2. || materialId==9.)col+=scatter;
+ col*=.60+.4*smoothstep(.0,.42,P.y);
+ #if OFFICER == 1
+ col+=key*rim*rim*(.12+.3*nl);
+ col+=vec3(.055,.034,.018)*pigment*max(0.,-n.y);
+ #endif
  gl_FragColor=vec4(haze(col*occlusion,P),1.);
  #else
  float age=0.;
@@ -424,10 +464,17 @@ ${mist}
  pigment=mix(pigment,vec3(.105,.054,.026),.66*stain);
  if(materialId==4.) pigment*=.36+creases*7.;
  if(materialId==3.) pigment*=.88+.78*cut;
- if(materialId==2.)pigment*=vec3(1.27,1.05,.82);
+ if(materialId==2.)pigment*=vec3(.81,.68,.58);
+ if(materialId==6.||materialId==5.||materialId==8.||materialId==1.||
+    (materialId==0.&&gloss<.1)){
+    float fibre=texture2D(cloth,uv*3.82).r;
+    float fade=texture2D(metal,uv*1.65).r;
+    float fleck=.53+.39*fade+.48*fibre;
+    pigment*=fleck*vec3(.76,.74,.75);
+    age+=.28*(fibre+.55*fade);
+ }
  if(materialId==9.){
-   vec2 portrait=vec2(.5-local.x*(OFFICER==1?3.95:4.14),.592+(local.y-.084)*4.96+.078*clamp((.022-local.y)/.055,0.,1.));
-   portrait=clamp(portrait,vec2(.079,.035),vec2(.921,.96));
+   vec2 portrait=local.xy;
    #if OFFICER == 0
    portrait.x=(portrait.x+float(FACE))/3.;
    #endif
@@ -487,6 +534,11 @@ ${mist}
  if(materialId==9.||materialId==2.){
    col=pigment*(vec3(.52,.49,.51)+sky*.6+vec3(.78,.68,.51)*nl)*occlusion+min(vec3(.023),F*D*G);
  }
+ if(materialId==9.||materialId==2.)col+=scatter;
+ if(materialId==8.)col+=vec3(.34,.055,.013)*thin;
+ #if OFFICER == 1
+ col+=key*grazing*.105+albedo*vec3(.13,.073,.034)*max(0.,-n.y);
+ #endif
  col*=.66+.34*smoothstep(.0,.46,P.y);
  col=haze(col,P);
  gl_FragColor=vec4(col,1.);
@@ -561,14 +613,23 @@ ${mist}
   flush() {
     (this.mesh.geometry as T.InstancedBufferGeometry).instanceCount =
       this.count;
-    this.data.needsUpdate = this.misc.needsUpdate = true;
-    this.performance.needsUpdate = true;
+    this.mesh.visible = this.count > 0;
+    if (!this.count) return;
+    for (const buffer of [this.data, this.misc, this.performance]) {
+      buffer.clearUpdateRanges();
+      buffer.addUpdateRange(0, this.count * 4);
+      buffer.needsUpdate = true;
+    }
     this.count = 0;
   }
 }
 export class Army {
   rows: Body[] = [];
   levels: Batch[];
+  private clip = new T.Frustum();
+  private screen = new T.Matrix4();
+  private bounds = new T.Sphere(new T.Vector3(), 2.35);
+  visible = 0;
   ratio = 1;
   constructor(
     scene: T.Scene,
@@ -599,6 +660,10 @@ export class Army {
     stage = 1,
     time = 0,
   ) {
+    c.updateMatrixWorld();
+    this.screen.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+    this.clip.setFromProjectionMatrix(this.screen);
+    this.visible = 0;
     let cx = c.position.x - h.x,
       cz = -c.position.z - h.z,
       dist = Math.hypot(cx, cz);
@@ -611,6 +676,9 @@ export class Army {
         (depth > 0 && Math.abs(x * cz - z * cx) / dist < 1.26)
       )
         return;
+      this.bounds.center.set(b.x, b.y + 1, -b.z);
+      if (!this.clip.intersectsSphere(this.bounds)) return;
+      this.visible++;
       let d = (x * x + z * z) / (this.ratio * this.ratio);
       const near = x * x + z * z < (this.lite ? 9 : 18) || d < 64;
       const leader = b.kind === 3 || b.kind === 4;

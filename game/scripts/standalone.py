@@ -6,9 +6,14 @@ import sys
 
 def bundle(p):
     s=(p/'index.html').read_text()
-    s=s.replace("</head>","<!--\n"+(p/"THREE-LICENSE.txt").read_text()+"\n-->\n</head>")
+    s=s.replace("</head>","<!--\n"+(Path(__file__).resolve().parents[2]/"LICENSE").read_text()+"\n"+(p/"THREE-LICENSE.txt").read_text()+"\n-->\n</head>")
     def embed_script(m):
         source=(p/m[1]).read_text().replace('</script>','<\\/script>')
+        # Vite emits mesh URLs relative to the JS chunk, even with base=./.
+        for mesh in sorted((p/m[1]).parent.glob("*.mesh")):
+            encoded = base64.b64encode(mesh.read_bytes()).decode()
+            source = source.replace(mesh.name, "data:application/octet-stream;base64,"+encoded)
+        if '.mesh`' in source: raise ValueError('Unresolved external mesh')
         return '<script type="module">'+source+'</script>'
     s=re.sub(r'<script[^>]+src="([^"]+)"></script>',embed_script,s)
     s=re.sub(r'<link rel="stylesheet"[^>]+href="([^"]+)">',lambda m:'<style>'+(p/m[1]).read_text()+'</style>',s)

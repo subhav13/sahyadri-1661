@@ -1,0 +1,79 @@
+{
+  "source": "https://github.com/subhav13/sahyadri-1661/tree/96831f8cb73938ce86f2b929bf2740f847f824c7",
+  "engine": "Godot 4.7.2",
+  "renderer": "OpenGL 4.5 Mesa llvmpipe (CPU), compatibility",
+  "run": "Watch the fight, 20 fixed frames per game second, offline sound mix from simulation events",
+  "video_streams": [
+    {
+      "codec_name": "h264",
+      "width": 1280,
+      "height": 720,
+      "avg_frame_rate": "20/1",
+      "duration": "10.000000",
+      "nb_frames": "200"
+    },
+    {
+      "codec_name": "aac",
+      "avg_frame_rate": "0/0",
+      "duration": "10.000000",
+      "nb_frames": "470"
+    }
+  ],
+  "unique_viewport_frames": 200,
+  "scene_checks": [
+    "112 opponents and playable officer",
+    "skeletal imports",
+    "complete animation tracks",
+    "independent material choices",
+    "opening holds combat",
+    "enter the pass",
+    "pause holds combat",
+    "lock on front soldier",
+    "shove opens shield and spends stamina",
+    "restart clears combat and lock",
+    "dodge travels four metres",
+    "manual cut",
+    "manual sweep",
+    "W advances the officer",
+    "guard key parries the first attack",
+    "manual counter secures the first surrender",
+    "return to menu",
+    "30-second pilot with normal health and damage",
+    "resume manual play"
+  ],
+  "timepoints": [
+    "SAVED 20 steps=59 tick=57.0 hp=100.0 parries=0.0 surrendered=0.0",
+    "SAVED 40 steps=119 tick=113.0 hp=100.0 parries=0.0 surrendered=2.0",
+    "SAVED 60 steps=179 tick=171.0 hp=100.0 parries=0.0 surrendered=3.0",
+    "SAVED 80 steps=239 tick=231.0 hp=100.0 parries=0.0 surrendered=3.0",
+    "SAVED 100 steps=299 tick=281.0 hp=100.0 parries=1.0 surrendered=4.0",
+    "SAVED 120 steps=359 tick=333.0 hp=91.0 parries=1.0 surrendered=6.0",
+    "SAVED 140 steps=419 tick=391.0 hp=91.0 parries=1.0 surrendered=6.0",
+    "SAVED 160 steps=479 tick=437.0 hp=91.0 parries=3.0 surrendered=7.0",
+    "SAVED 180 steps=539 tick=484.0 hp=91.0 parries=4.0 surrendered=24.0",
+    "SAVED 200 steps=599 tick=542.0 hp=91.0 parries=4.0 surrendered=25.0"
+  ],
+  "linux_test": [
+    "STEP 120 hp=100.0 parries=0.0 surrendered=2.0",
+    "STEP 240 hp=100.0 parries=0.0 surrendered=3.0",
+    "STEP 360 hp=91.0 parries=1.0 surrendered=6.0",
+    "STEP 480 hp=91.0 parries=3.0 surrendered=7.0",
+    "STEP 600 hp=91.0 parries=4.0 surrendered=25.0",
+    "STEP 720 hp=91.0 parries=5.0 surrendered=26.0",
+    "STEP 840 hp=82.0 parries=7.0 surrendered=26.0",
+    "STEP 960 hp=64.0 parries=7.0 surrendered=28.0",
+    "STEP 1080 hp=64.0 parries=7.0 surrendered=32.0",
+    "STEP 1200 hp=55.0 parries=8.0 surrendered=32.0",
+    "STEP 1320 hp=55.0 parries=10.0 surrendered=33.0",
+    "STEP 1440 hp=55.0 parries=12.0 surrendered=34.0",
+    "STEP 1560 hp=19.0 parries=12.0 surrendered=34.0",
+    "STEP 1680 hp=19.0 parries=14.0 surrendered=34.0",
+    "STEP 1800 hp=19.0 parries=15.0 surrendered=36.0"
+  ],
+  "windows_test": "Export, executable headers, extension symbol and ZIP integrity only. Not run.",
+  "sha256": {
+    "Sahyadri-1661-Godot-Windows.zip": "238de35631dd7d37ef91975cc0fdd544391fcdd428d7ce5b614cedf24b8c3f89",
+    "Sahyadri-1661-Godot-Linux.zip": "23d2e03588e9a6148f179a359ffb792f7100d6dcb18a528f360b0a832261ee5c",
+    "Sahyadri-1661-Gameplay.mp4": "4a160a1dddaece3bcfc8c6e9c38b4f06df997d031957b696cb88c1cad9bcff6e"
+  }
+}

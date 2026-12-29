@@ -1,26 +1,10 @@
-import liteOfficer from "./assets/OfficerLite.mesh?url&inline";
+import portraits from "../art/landmarks.json";
+
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
-import officer from "./assets/Officer.mesh?url&inline";
-import guard from "./assets/Guard.mesh?url&inline";
-import scout from "./assets/Scout.mesh?url&inline";
-import captain from "./assets/Captain.mesh?url&inline";
-// 16-byte local joint vertices packed by Blender. No runtime model fetches.
-export function costume(hero: boolean, style: number, lite = false) {
-  const raw = atob(
-    (hero
-      ? lite
-        ? liteOfficer
-        : officer
-      : style === 3
-        ? captain
-        : style === 4
-          ? scout
-          : guard
-    ).split(",")[1],
-  );
-  const b = new Uint8Array(raw.length);
-  for (let i = 0; i < b.length; i++) b[i] = raw.charCodeAt(i);
+// 16-byte local joint vertices packed by Blender.
+export function costume(hero: boolean, style: number, file: ArrayBuffer) {
+  const b = new Uint8Array(file);
   const d = new DataView(b.buffer),
     n = d.getUint32(0, true),
     geo = new T.BufferGeometry();
@@ -65,7 +49,58 @@ export function costume(hero: boolean, style: number, lite = false) {
     ["gear", gear, 1],
   ] as const)
     geo.setAttribute(id, new T.BufferAttribute(data, dim));
-  return style === 4 ? matchlock(geo) : geo;
+  const body = fitPortrait(
+    geo,
+    hero
+      ? "Officer"
+      : style === 3
+        ? "Captain"
+        : style === 4
+          ? "Scout"
+          : "Guard",
+  );
+  return style === 4 ? matchlock(body) : body;
+}
+
+// Use the same measured features as the Blender head. Material 9 uses the
+// otherwise unused vertex dye channels for portrait UVs and eyelid weight.
+function fitPortrait(body: T.BufferGeometry, name: keyof typeof portraits) {
+  const original = body.index!.array,
+    remaining: number[] = [];
+  const mat = body.getAttribute("surface");
+  for (let i = 0; i < original.length; i += 3) {
+    if (mat.getW(original[i]) !== 9)
+      remaining.push(original[i], original[i + 1], original[i + 2]);
+  }
+  body.setIndex(remaining);
+  const { points, cells } = portraits[name];
+  const mid = (points[468][0] + points[473][0]) / 2;
+  const width = name === "Officer" ? 0.246 : 0.231;
+  const xyz: number[] = [],
+    part: number[] = [],
+    surface: number[] = [];
+  for (const [u, v, d] of points.slice(0, 468)) {
+    const eye = points[u > mid ? 473 : 468];
+    const r = Math.hypot((u - eye[0]) / 0.068, (v - eye[1] - 0.002) / 0.021);
+    const weight =
+      T.MathUtils.clamp(1.25 - Math.abs(v - eye[1] + 0.016) / 0.034, 0, 1) *
+      T.MathUtils.clamp((0.083 - Math.abs(u - eye[0])) / 0.025, 0, 1);
+    xyz.push(
+      (mid - u) * width,
+      0.081 + (0.41 - v) * 0.232,
+      -0.114 + d * 0.244 - 0.004 * Math.max(0, 1 - r * r),
+    );
+    part.push(u, 1 - v, weight, 2);
+    surface.push(0, r < 1.08 ? 0.2 : 0.49, 0.93, 9);
+  }
+  const face = new T.BufferGeometry();
+  face.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
+  face.setAttribute("part", new T.Float32BufferAttribute(part, 4));
+  face.setAttribute("surface", new T.Float32BufferAttribute(surface, 4));
+  face.setAttribute("gear", new T.BufferAttribute(new Float32Array(468), 1));
+  face.setIndex(cells.flatMap(([a, b, c]) => [c, b, a]));
+  face.computeVertexNormals();
+  return mergeGeometries([body, face]);
 }
 
 // Shared weapon coordinates put the stock against the shoulder when aiming.

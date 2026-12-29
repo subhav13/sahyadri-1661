@@ -37,6 +37,8 @@ export class Field {
     }),
   );
   timer = 0;
+  embedded = 0;
+
   index = 0;
   o = new T.Object3D();
   stage = -1;
@@ -53,6 +55,7 @@ export class Field {
     scene.add(this.line, this.flare, this.wave);
   }
   event(s: string, b: Body) {
+    if (s === "rain") this.embedded = 1.35;
     if (s === "drop" || s === "break" || s === "rout") {
       let o = this.o,
         mesh = s === "break" || b.kind === 1 ? this.shields : this.blades;
@@ -74,6 +77,7 @@ export class Field {
       o = this.o;
     if (this.stage !== g.stage || g.elapsed < 0.04) {
       this.stage = g.stage;
+      this.embedded = 0;
       this.index =
         this.shields.count =
         this.arrows.count =
@@ -96,16 +100,20 @@ export class Field {
       );
       this.line.rotation.set(-0.28 / b.dist, -b.aim, 0, "YXZ");
     }
-    if (h.volleyT > -0.018 && h.volleyT !== 0) {
-      this.arrows.count = 120;
-      for (let j = 0; j < 120; j++) {
+    this.embedded = Math.max(0, this.embedded - dt);
+
+    if (h.volleyT > 0 || this.embedded > 0) {
+      this.arrows.count = 64;
+      for (let j = 0; j < 64; j++) {
         let a = tau * j * 0.618,
-          r = Math.sqrt(j / 120) * 5,
+          r = Math.sqrt(j / 64) * 5,
           u = max(0, h.volleyT - 0.001 * (j % 22)) / 0.8,
           sign = j % 2 ? -1 : 1;
         o.position.set(
           h.tx + sin(a) * r + sign * 17 * u,
-          0.18 + u * (17 - u * 8),
+          0.18 +
+            u * (17 - u * 8) -
+            (h.volleyT > 0 ? 0 : 0.72 * (1 - Math.min(1, this.embedded * 2))),
           -h.tz + cos(a) * r,
         );
         o.rotation.set(0.1, 0, sign * -0.48);
@@ -113,7 +121,6 @@ export class Field {
         this.arrows.setMatrixAt(j, o.matrix);
       }
       this.arrows.instanceMatrix.needsUpdate = true;
-      if (h.volleyT < 0) h.volleyT = 0;
-    }
+    } else this.arrows.count = 0;
   }
 }

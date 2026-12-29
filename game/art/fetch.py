@@ -28,5 +28,5 @@ def get(name):
  with open('sources','a') as f:f.write('* ['+info['name']+'](https://polyhaven.com/a/'+name+') by '+', '.join(info['authors'])+'\n')
  return files
 with concurrent.futures.ThreadPoolExecutor(9) as p:
- files=sum(p.map(get,'brown_leather quatrefoil_jacquard_fabric rusty_metal_03 forest_ground_05 mossy_rock rock_face_03 grass_medium_01 fern_02 tree_small_02 dead_tree_trunk_02 namaqualand_cliff_01 rock_moss_set_01 island_tree_01'.split()),[])
+ files=sum(p.map(get,'brown_mud_03 brown_leather quatrefoil_jacquard_fabric rusty_metal_03 forest_ground_05 mossy_rock rock_face_03 grass_medium_01 fern_02 tree_small_02 dead_tree_trunk_02 namaqualand_cliff_01 rock_moss_set_01 island_tree_01'.split()),[])
  list(p.map(fetch,files))

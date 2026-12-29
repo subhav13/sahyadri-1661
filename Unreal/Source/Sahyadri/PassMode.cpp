@@ -1,14 +1,21 @@
 #include "PassMode.h"
+#include "PassRun.h"
+#include "Algo/Sort.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Canvas.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
+#include "CollisionQueryParams.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Modules/ModuleManager.h"
+#include "Sound/SoundWave.h"
 
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Sahyadri, "Sahyadri");
 
@@ -24,221 +31,349 @@ APassPawn::APassPawn()
     Eye = CreateDefaultSubobject<UCameraComponent>(TEXT("Shoulder"));
     SetRootComponent(Eye);
     Eye->FieldOfView = 78;
+    // Protect white cotton in direct sun and keep the shaded column legible.
+    auto &Grade = Eye->PostProcessSettings;
+    Grade.bOverride_AutoExposureBias = true;
+    Grade.AutoExposureBias = -.36f;
+    Grade.bOverride_LocalExposureHighlightContrastScale = true;
+    Grade.LocalExposureHighlightContrastScale = .67f;
+    Grade.bOverride_LocalExposureShadowContrastScale = true;
+    Grade.LocalExposureShadowContrastScale = .78f;
+    Grade.bOverride_ColorContrast = true;
+    Grade.ColorContrast = FVector4(1.015, 1.025, 1.015, 1.);
+    Grade.bOverride_ColorGainShadows = true;
+    Grade.ColorGainShadows = FVector4(.90, .98, 1.04, 1.);
+    Grade.bOverride_BloomIntensity = true;
+    Grade.BloomIntensity = .24f;
+    Grade.bOverride_VignetteIntensity = true;
+    Grade.VignetteIntensity = .42f;
 }
 
-void FPassFighter::Pose(int32 Clip, float Phase, float Facing) const
+FVector APassPawn::InPass(Pass::Vec Point, double Height) const
 {
-    Model->SetActorLocationAndRotation(Place, FRotator(0, Yaw + Facing, 0));
-    auto* Mesh = Model->GetSkeletalMeshComponent();
-    if (auto* Track = Mesh->GetSingleNodeInstance())
-        Track->SetPosition((Clip * 24.f + 23.f * FMath::Clamp(Phase,0.f,1.f)) * Track->GetLength() / 431.f, false);
+    FVector Place(Point.x * 100., Point.y * 100., Height);
+    if (Terrain)
+    {
+        const FCollisionQueryParams Params(SCENE_QUERY_STAT(PassSurface), true);
+        const FVector Vertical(0, 0, 3000);
+        FHitResult Surface;
+        if (Terrain->LineTraceComponent(Surface, Place + Vertical, Place - Vertical, Params))
+            Place.Z += Surface.ImpactPoint.Z;
+        else
+            bGroundMiss = true;
+    }
+    return Place;
+}
+
+static void Animate(ASkeletalMeshActor *Actor, FVector Place, float Yaw, Pass::Pose Pose, float Offset)
+{
+    Actor->SetActorLocationAndRotation(Place, FRotator(0, FMath::RadiansToDegrees(Yaw) + Offset, 0));
+    if (auto *Track = Actor->GetSkeletalMeshComponent()->GetSingleNodeInstance())
+        Track->SetPosition((Pose.clip * 24.f + 23.f * FMath::Clamp(Pose.phase, 0.f, 1.f)) *
+                               Track->GetLength() / 431.f,
+                           false);
 }
 
 void APassPawn::BeginPlay()
 {
     Super::BeginPlay();
-    for (TActorIterator<ASkeletalMeshActor> It(GetWorld()); It; ++It)
+    for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
     {
-        if (It->Tags.Num() < 2 || !(It->ActorHasTag("Officer") || It->ActorHasTag("Guard") || It->ActorHasTag("Scout") || It->ActorHasTag("Captain"))) continue;
-        auto* Take = LoadObject<UAnimSequence>(nullptr, *It->Tags[1].ToString());
-        if (!Take) continue;
-        auto* Mesh = It->GetSkeletalMeshComponent();
-        Mesh->PlayAnimation(Take, false);
-        Mesh->SetPlayRate(0.f);
-        FPassFighter Unit;
-        Unit.Model = *It;
-        Unit.Place = It->GetActorLocation();
-        if (It->ActorHasTag("Officer"))
+        if (It->ActorHasTag(TEXT("PassFloor")))
         {
-            Hero = Unit;
-            Hero.HP = 100;
-            FVector Right = Mesh->GetSocketLocation(TEXT("Thigh_R")) - Mesh->GetSocketLocation(TEXT("Thigh_L"));
-            if (Right.Size2D() > 1) Facing = 90 - Right.Rotation().Yaw + It->GetActorRotation().Yaw;
-        }
-        else
-        {
-            Unit.bScout = It->ActorHasTag("Scout");
-            Unit.bCaptain = It->ActorHasTag("Captain");
-            Unit.HP = Unit.bCaptain ? 6 : 2;
-            Unit.Flank = Unit.Place.Y < 0 ? -1.f : 1.f;
-            Unit.Stride = FMath::Frac(Foes.Num() * .618f);
-            Unit.Recover = Unit.Stride;
-            Foes.Add(Unit);
+            Terrain = It->GetStaticMeshComponent();
+            break;
         }
     }
-    bReady = Hero.Model && !Foes.IsEmpty();
+    for (TActorIterator<ASkeletalMeshActor> It(GetWorld()); It; ++It)
+    {
+        if (It->Tags.Num() < 2 || !(It->ActorHasTag("Officer") || It->ActorHasTag("Guard") ||
+                                    It->ActorHasTag("Scout") || It->ActorHasTag("Captain")))
+            continue;
+        auto *Take = LoadObject<UAnimSequence>(nullptr, *It->Tags[1].ToString());
+        if (!Take)
+            continue;
+        auto *Mesh = It->GetSkeletalMeshComponent();
+        Mesh->PlayAnimation(Take, false);
+        Mesh->SetPlayRate(0.f);
+        if (It->ActorHasTag("Officer"))
+        {
+            Hero = *It;
+            const FVector Right =
+                Mesh->GetSocketLocation(TEXT("Thigh_R")) - Mesh->GetSocketLocation(TEXT("Thigh_L"));
+            if (Right.Size2D() > 1)
+                FacingOffset = 90 - Right.Rotation().Yaw + It->GetActorRotation().Yaw;
+        }
+        else if (Foes.Num() < Pass::Fight::Capacity)
+            Foes.Add(*It);
+    }
+    // Stable front-to-back order independent of how the map was loaded.
+    Algo::Sort(Foes, [](const TObjectPtr<ASkeletalMeshActor> &A, const TObjectPtr<ASkeletalMeshActor> &B) {
+        const FVector L = A->GetActorLocation(), R = B->GetActorLocation();
+        return L.X == R.X ? L.Y < R.Y : L.X < R.X;
+    });
+    for (auto &Foe : Foes)
+    {
+        const FVector Start = Foe->GetActorLocation();
+        const Pass::Role Role = Foe->ActorHasTag("Captain") ? Pass::Role::Captain
+                                : Foe->ActorHasTag("Scout") ? Pass::Role::Scout
+                                                            : Pass::Role::Guard;
+        const int32 Squad = Foe->Tags.Num() > 2
+                                ? FCString::Atoi(*Foe->Tags[2].ToString())
+                                : FMath::Clamp(FMath::RoundToInt((Start.X - 755.) / 855.), 0, 3);
+        Fight.add({float(Start.X * .01), float(Start.Y * .01)}, Role, Squad);
+    }
+    if (Ready())
+        Present(0.f);
+    // In Pass::Sound order. Always load these in evidence runs, including
+    // offscreen mode where the audio device is deliberately disabled.
+    for (const TCHAR *Name : {TEXT("Tread"), TEXT("Swing"), TEXT("Ward"), TEXT("Steel"), TEXT("Ravine")})
+    {
+        const FString Path = FString::Printf(TEXT("/Game/Pass/Audio/%s/%s.%s"), Name, Name, Name);
+        Voices.Add(LoadObject<USoundWave>(nullptr, *Path));
+    }
+#if !UE_BUILD_SHIPPING
+    Run = FPassRun::Start(*this);
+#endif
+    if (!Run && Voices[int32(Pass::Sound::Ravine)])
+        Breeze = UGameplayStatics::SpawnSound2D(this, Voices[int32(Pass::Sound::Ravine)], .501187f);
 }
 
-static void Confine(FVector& P)
+void APassPawn::EndPlay(const EEndPlayReason::Type Reason)
 {
-    P.X = FMath::Clamp(P.X, -440., 4200.);
-    P.Y = FMath::Clamp(P.Y, -435., 435.);
+    Run.Reset();
+    if (IsValid(Breeze))
+        Breeze->Stop();
+    Super::EndPlay(Reason);
+}
+
+void APassPawn::PlayEvent(const Pass::SoundEvent &Event)
+{
+#if !UE_BUILD_SHIPPING
+    if (Run)
+    {
+        Run->Record(Event);
+        return;
+    }
+#endif
+    if (auto *Wave = Voices[int32(Event.sound)].Get())
+        UGameplayStatics::PlaySound2D(this, Wave, FMath::Pow(10.f, .05f * Event.db), Event.pitch);
+}
+
+void APassPawn::Advance(const Pass::Input &Intent)
+{
+    const int32 Before = Fight.freeze;
+    Foley.advance(Fight, Intent, [this](const Pass::SoundEvent &Event) { PlayEvent(Event); });
+    Orbit.advance(Fight, AimYaw);
+    if (Fight.freeze > Before)
+        Kick = Fight.freeze * 1.3f;
 }
 
 void APassPawn::Tick(float Dt)
 {
     Super::Tick(Dt);
-    auto* PC = Cast<APlayerController>(GetController());
-    if (!PC || !bReady) return;
-    if (PC->WasInputKeyJustPressed(EKeys::R))
+    auto *PC = Cast<APlayerController>(GetController());
+    if (!PC || !Ready())
+        return;
+#if !UE_BUILD_SHIPPING
+    if (Run)
     {
-        UGameplayStatics::OpenLevel(this,FName(TEXT("/Game/Pass/FirstLight")));
+        Run->Tick(*this, Dt);
         return;
     }
-    if (Time >= 90 || Hero.HP <= 0 || Score == Foes.Num()) return;
-    Dt = FMath::Min(Dt,.075f);
-    Time += Dt;
-    float X,Y;
-    PC->GetInputMouseDelta(X,Y);
-    Yaw += X * .16f;
-    Elevation = FMath::Clamp(Elevation - Y * .14f,-5.f,32.f);
-    if (PC->WasInputKeyJustPressed(EKeys::T)) Facing += 90;
-    const FVector Forward = FRotator(0,Yaw,0).Vector();
-    const FVector Right(-Forward.Y, Forward.X, 0);
-    auto Down = [PC](FKey K){return PC->IsInputKeyDown(K) ? 1.f : 0.f;};
-    FVector Move = ((Down(EKeys::W)-Down(EKeys::S))*Forward + (Down(EKeys::D)-Down(EKeys::A))*Right).GetSafeNormal();
-    Invulnerable -= Dt;
-    Recovery -= Dt;
-    Shake = FMath::Max(0.f,Shake - Dt*54);
-    const bool Block = Down(EKeys::RightMouseButton) && Power > 2 && Recovery <= 0;
-    GuardTime = Block ? GuardTime + Dt : 0;
-    ParryNotice -= Dt;
-    NextCommit -= Dt;
-    if (Recovery <= 0)
+#endif
+    auto Pressed = [PC](FKey K) { return PC->WasInputKeyJustPressed(K); };
+    auto Held = [PC](FKey K) { return PC->IsInputKeyDown(K); };
+    if (Pressed(EKeys::Enter))
     {
-        Action = 0;
-        if (Down(EKeys::SpaceBar) && Power >= 24)
-        {
-            Action = 7; Duration = .43f; Power -= 24; Dash = Move.IsNearlyZero() ? Right : Move; Invulnerable = .38f;
-        }
-        else if (Down(EKeys::Q) && Power >= 32) { Action = 4; Duration = .78f; Power -= 32; }
-        else if (Down(EKeys::LeftMouseButton) && !Block) { Action = 2 + (Chain++ % 2); Duration = .47f; }
-        if (Action) { Recovery = Duration; bImpact = false; }
+        UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Pass/FirstLight")));
+        return;
     }
-    if (!Block && Action != 7 && Action != 4) Power = FMath::Min(100.f, Power+Dt*19);
-    Hero.Place += (Action == 7 ? Dash*615 : Move*(Action || Block ? 145 : 347))*Dt;
-    Confine(Hero.Place);
-    Hero.Stride = FMath::Frac(Hero.Stride + Dt*1.68f);
-    Hero.Yaw = Yaw;
-    const float Progress = Action ? 1-Recovery/Duration : 0;
-    Hero.Pose(Action ? Action : Block ? 6 : Move.IsNearlyZero() ? 0 : 1,
-        Action ? Progress : Block ? .52f : Hero.Stride, Facing);
+    if (Pressed(EKeys::P))
+    {
+        bPaused = !bPaused;
+        if (IsValid(Breeze))
+            Breeze->SetPaused(bPaused);
+        Queued = Pass::Command::None;
+        Accumulator = 0;
+    }
+    if (bPaused)
+        return;
+    if (Fight.ended())
+    {
+        Accumulator += FMath::Min(Dt, .15f);
+        while (Accumulator >= Pass::Fight::Step)
+        {
+            Fight.step({});
+            Accumulator -= Pass::Fight::Step;
+        }
+        Present(Dt);
+        return;
+    }
 
-    // Commit once at blade contact. Wind-up telegraphs can be interrupted.
-    const bool Hit = !bImpact && Action>=2 && Action<=4 && Progress >= .40f;
-    bImpact |= Hit;
-    int32 Commitments = 0;
-    for (const auto& F : Foes) if (F.Telegraph>0) ++Commitments;
-    for (auto& F : Foes)
+    float X = 0, Y = 0;
+    PC->GetInputMouseDelta(X, Y);
+    if (Pressed(EKeys::C))
+        Orbit.assist = !Orbit.assist;
+    if (Pressed(EKeys::T))
+        Fight.toggleFocus(AimYaw);
+    if (Fight.focus >= 0)
     {
-        if (F.HP <= 0)
-        {
-            if (F.Fall < 1)
-            {
-                F.Fall += Dt*1.6f;
-                F.Pose(11,F.Fall,Facing);
-                if (F.Fall>=1) F.Model->SetActorHiddenInGame(true);
-            }
-            continue;
-        }
-        FVector Gap = Hero.Place - F.Place;
-        double Dist = Gap.Size2D();
-        FVector Dir = Gap.GetSafeNormal2D();
-        float Front = FVector::DotProduct(-Dir,Forward);
-        if (F.Telegraph <= 0) F.Yaw = Dir.Rotation().Yaw;
-        if (Hit && Dist < (Action==4 ? 282 : 235) && (Action==4 || Front > .18f))
-        {
-            const bool Riposte = F.Stun > 0;
-            F.HP -= Riposte ? 4 : Action==4 ? 2 : 1;
-            F.Stun = 0;
-            if (F.HP<=0) ++Score;
-            F.Telegraph = 0; F.Recover = .66f; Shake = 4;
-            F.Place -= Dir * (Riposte ? 106 : 49);
-            Confine(F.Place);
-            F.Pose(14,.18f,Facing);
-            continue;
-        }
-        F.Recover -= Dt;
-        if (F.Stun > 0)
-        {
-            F.Stun -= Dt;
-            F.Pose(14,.38f,Facing);
-            continue;
-        }
-        if (F.Telegraph>0)
-        {
-            F.Telegraph -= Dt;
-            F.Pose(F.Telegraph>.21f ? 8 : 9,F.Telegraph>.21f ? (.85f-F.Telegraph)/.64f : 1-F.Telegraph/.21f,Facing);
-            if (F.Telegraph<=0)
-            {
-                F.Recover = 1.25f;
-                if (Dist<202 && Invulnerable<=0 && FVector::DotProduct(Dir,FRotator(0,F.Yaw,0).Vector())>.45f)
-                {
-                    if (Block && Front > .342f)
-                    {
-                        if (GuardTime <= .18f)
-                        {
-                            F.Stun = ParryNotice = .94f;
-                            Shake = 5;
-                            Power = FMath::Min(100.f, Power + 12);
-                        }
-                        else Power = FMath::Max(0.f, Power - (F.bCaptain ? 32 : 16));
-                    }
-                    else { Hero.HP -= F.bCaptain ? 15 : 9; Shake = 9; Invulnerable = .47f; }
-                }
-            }
-            continue;
-        }
-        // Direction locks as the weapon rises. Only the front arc can start a cut.
-        if (Dist < 171 && Front > .18f && F.Recover <= 0 && Commitments < 3 && NextCommit <= 0)
-        {
-            F.Telegraph = .85f;
-            NextCommit = .31f;
-            ++Commitments;
-            F.Pose(8,0,Facing);
-            continue;
-        }
-        const FVector Tangent(-Dir.Y,Dir.X,0);
-        const bool Flanking = F.bScout && Block && Front > .72f && Dist < 460;
-        const bool Wait = Commitments >= 3 || F.Recover > .49f;
-        const double Radius = Wait ? 244. : Flanking ? 196. : 137.;
-        FVector Step = Dir * FMath::Clamp((Dist - Radius) * 3., -149., F.bScout ? 242. : 157.);
-        if (Flanking || (Wait && Dist < 285))
-            Step += Tangent * F.Flank * (Flanking ? 168 : 55);
-        // Out-of-view enemies try to regain the player's front.
-        if (Front <= .18f && Dist < 340)
-            Step += Forward * 148 + Right * (FVector::DotProduct(-Dir,Right) < 0 ? -91 : 91);
-        for (const auto& Other : Foes)
-        {
-            if (&F == &Other || Other.HP <= 0) continue;
-            FVector Delta = F.Place-Other.Place;
-            if (Delta.SizeSquared2D()<6400) Step += Delta.GetSafeNormal2D()*(80-Delta.Size2D())*5;
-        }
-        F.Place += Step.GetClampedToMaxSize(F.bScout ? 249 : 197)*Dt;
-        Confine(F.Place);
-        F.Stride = FMath::Frac(F.Stride + Dt*1.25f);
-        F.Pose(Step.SizeSquared2D()>500 ? 1 : 0,F.Stride,Facing);
+        const auto Gap = Fight.soldiers[Fight.focus].pos - Fight.hero;
+        AimYaw += FMath::Clamp(Pass::deltaAngle(Gap.angle(), AimYaw), -Dt * 6.f, Dt * 6.f);
     }
-    FVector Target = Hero.Place + FVector(0,0,130+Shake*FMath::Sin(Time*116)) + Right*57;
-    FRotator Look(-Elevation,Yaw,0);
-    SetActorLocationAndRotation(Target-Look.Vector()*373,Look);
+    else
+        AimYaw += X * .0028f;
+    Elevation = FMath::Clamp(Elevation - Y * .14f, -5.f, 30.f);
+    if (Pressed(EKeys::SpaceBar))
+        Queued = Pass::Command::Roll;
+    else if (Pressed(EKeys::Q))
+        Queued = Pass::Command::Shove;
+    else if (Pressed(EKeys::F))
+        Queued = Pass::Command::Sweep;
+    else if (Pressed(EKeys::LeftMouseButton) || Pressed(EKeys::J))
+        Queued = Pass::Command::Strike;
+    const auto Forward = Pass::facing(AimYaw);
+    Pass::Input Intent;
+    Intent.yaw = AimYaw;
+    Intent.move = Forward * float(Held(EKeys::W) - Held(EKeys::S)) +
+                  Forward.right() * float(Held(EKeys::D) - Held(EKeys::A));
+    Intent.guard = Held(EKeys::RightMouseButton) || Held(EKeys::K);
+    Accumulator += FMath::Min(Dt, .15f);
+    while (Accumulator >= Pass::Fight::Step)
+    {
+        Intent.pressed = Queued;
+        if (Queued == Pass::Command::None && !Intent.guard &&
+            (Held(EKeys::LeftMouseButton) || Held(EKeys::J)))
+            Intent.pressed = Pass::Command::Strike;
+        Advance(Intent);
+        Queued = Pass::Command::None;
+        Accumulator -= Pass::Fight::Step;
+    }
+    Present(Dt);
 }
 
-FString APassPawn::Readout() const
+void APassPawn::Present(float Dt)
 {
-    if (!bReady) return TEXT("Open FirstLight after running Content/Python/build_pass.py");
-    const TCHAR* State = Hero.HP<=0 ? TEXT("REGROUP AND STRIKE AGAIN") : Time>=90 || Score==Foes.Num() ? TEXT("PASS HELD") : ParryNotice > 0 ? TEXT("PARRY   /   COUNTER NOW") : TEXT("HOLD THE PASS");
-    return FString::Printf(TEXT("%s    %02ds    /    Health %d    Guard %d    /    Defeated %d"),State,FMath::Max(0,FMath::CeilToInt(90-Time)),FMath::Max(0,Hero.HP),int32(Power),Score);
+    Animate(Hero, InPass(Fight.hero), Fight.yaw, Fight.heroPose(), FacingOffset);
+    for (int32 I = 0; I < Fight.size; ++I)
+    {
+        const auto &S = Fight.soldiers[I];
+        Animate(Foes[I], InPass(S.pos), S.yaw, Fight.pose(I), FacingOffset);
+    }
+    Kick = FMath::Max(0.f, Kick - 50 * Dt);
+    const auto Right = Pass::facing(AimYaw).right();
+    const float Shoulder = Fight.focus >= 0 ? .36f : .56f;
+    FVector Pivot = InPass(Fight.hero + Right * Shoulder, 137 + Kick);
+    const FRotator Look(-Orbit.pitch(Elevation), FMath::RadiansToDegrees(AimYaw), 0);
+    const FVector Back = -Look.Vector();
+    const double Arm = 100. * Pass::View::arm(float(Pivot.Y * .01), float(Back.Y), Fight.focus >= 0);
+    Eye->FieldOfView = FMath::FInterpTo(Eye->FieldOfView, Fight.focus >= 0 ? 65.f : 74.f, Dt, 6.f);
+    SetActorLocationAndRotation(Pivot + Back * (Arm - Kick), Look);
+}
+
+FVector APassPawn::ThreatMarker(int32 Index) const
+{
+    return Foes[Index]->GetActorLocation() + FVector(0, 0, 212);
 }
 
 void APassHUD::DrawHUD()
 {
     Super::DrawHUD();
-    if (Canvas && PlayerOwner)
-        if (auto* P = Cast<APassPawn>(PlayerOwner->GetPawn()))
+    if (!Canvas || !PlayerOwner)
+        return;
+    auto *Pawn = Cast<APassPawn>(PlayerOwner->GetPawn());
+    if (!Pawn)
+        return;
+    const auto &G = Pawn->GetFight();
+    const float W = Canvas->SizeX, H = Canvas->SizeY, Scale = FMath::Clamp(W / 1440.f, .72f, 1.85f);
+    const FLinearColor Gold(1, .65f, .24f), Ivory(1, .91f, .73f), Ink(.009f, .008f, .006f, .72f);
+    auto Center = [&](const FString &Text, float Y, FLinearColor Color, float Size) {
+        float Width, Height;
+        GetTextSize(Text, Width, Height, nullptr, Size * Scale);
+        // A narrow backing follows the measured label and keeps warning
+        // text readable even when the camera swings across a sunlit rock.
+        const float Pad = 12.f * Scale;
+        DrawRect(Ink, (W - Width) * .5f - Pad, Y - .43f * Pad, Width + 2.f * Pad, Height + .86f * Pad);
+        DrawText(Text, FLinearColor::Black, (W - Width) * .5f + 1, Y + 1, nullptr, Size * Scale);
+        DrawText(Text, Color, (W - Width) * .5f, Y, nullptr, Size * Scale);
+    };
+    if (!Pawn->Ready())
+    {
+        Center(TEXT("Build FirstLight using Content/Python/build_pass.py"), H * .45f, Ivory, 1.25f);
+        return;
+    }
+    if (Pawn->Paused() || G.ended())
+    {
+        DrawRect(Ink, 0, 0, W, H);
+        Center(Pawn->Paused() ? TEXT("PAUSED")
+               : G.hp <= 0    ? TEXT("Regroup and strike again")
+                              : TEXT("THE PASS IS HELD"),
+               H * .41f, Ivory, 2.2f);
+        Center(FString::Printf(TEXT("%d surrendered     /     %d parries"), G.yielded, G.parries), H * .51f,
+               Gold, 1.14f);
+        Center(Pawn->Paused() ? TEXT("P    Resume") : TEXT("ENTER    Fight again"), H * .63f, Ivory, 1.f);
+        return;
+    }
+    Center(FString::Printf(TEXT("HOLD THE PASS      %02d     /     %d surrendered"),
+                           (Pass::Fight::Limit - G.tick + 59) / 60, G.yielded),
+           H * .045f, Ivory, 1.31f);
+    const float X = W * .044f, Y = H * .898f;
+    DrawRect(Ink, X - 2, Y - 2, 202 * Scale + 4, 17 * Scale + 4);
+    DrawRect(FLinearColor(.75f, .145f, .052f), X, Y, 2.02f * Scale * G.hp, 9 * Scale);
+    DrawRect(Gold, X, Y + 12 * Scale, 2.02f * Scale * G.stamina, 5 * Scale);
+    const int32 Threat = G.danger();
+    if (Threat >= 0)
+    {
+        const auto &S = G.soldiers[Threat];
+        const float Offset = Pass::deltaAngle((S.pos - G.hero).angle(), Pawn->LookYaw());
+        const float Pos = W * (.5f + .4f * FMath::Clamp(Offset / 1.4f, -1.f, 1.f));
+        const FLinearColor Warning = S.timer <= 11 ? Ivory : Gold;
+        DrawRect(Ink, Pos - 32 * Scale, .73f * H, 64 * Scale, 5 * Scale);
+        DrawRect(Warning, Pos - 32 * Scale, .73f * H, 64 * Scale * S.timer / S.duration, 5 * Scale);
+        // Anchor the closing diamond to the soldier winding up, while the
+        // bar below still communicates the bearing of an offscreen attack.
+        const FVector Head = Project(Pawn->ThreatMarker(Threat));
+        const float Radius = Scale * (6.f + 8.f * S.timer / S.duration);
+        if (Head.Z > 0 && Head.X > Radius && Head.X < W - Radius &&
+            Head.Y > H * .11f && Head.Y < H * .85f && FMath::Abs(Offset) < 1.38f)
         {
-            DrawRect(FLinearColor(0,0,0,.47f),20,18,525,36);
-            DrawText(P->Readout(),FLinearColor(1,.79f,.46f),32,28,nullptr,1.1f);
-            DrawText(TEXT("WASD   Move      LMB   Cut      RMB   Block      Q   Sweep      Space   Dodge      R   Restart"),FLinearColor::White,32,Canvas->SizeY-42);
+            const float HX = Head.X, HY = Head.Y;
+            for (float Side : {-1.f, 1.f})
+                for (float End : {-1.f, 1.f})
+                {
+                    DrawLine(HX, HY + Radius * End, HX + Radius * Side, HY, Ink, 4.f * Scale);
+                    DrawLine(HX, HY + Radius * End, HX + Radius * Side, HY, Warning, 1.7f * Scale);
+                }
         }
+        if (S.timer <= 11 && G.cue != Pass::Cue::Parry)
+            Center(TEXT("PARRY"), .76f * H, Ivory, 1.25f);
+    }
+    const TCHAR *Message = nullptr;
+    switch (G.cue)
+    {
+        case Pass::Cue::Shield:
+            Message = TEXT("Q    Shove through the shield");
+            break;
+        case Pass::Cue::Open:
+            Message = TEXT("Guard open");
+            break;
+        case Pass::Cue::Parry:
+            Message = TEXT("PARRY     /     Strike to counter");
+            break;
+        case Pass::Cue::Counter:
+            Message = TEXT("COUNTER");
+            break;
+        case Pass::Cue::Break:
+            Message = TEXT("Captain yields     /     Section stands down");
+            break;
+        default:
+            break;
+    }
+    if (Message)
+        Center(Message, .82f * H, Gold, 1.27f);
+    if (G.tick < 300)
+        Center(TEXT("WASD  Move     LMB  Strike     RMB  Guard     Q  Shove     F  Sweep     Space  Dodge    "
+                    " T  Focus     C  Camera assist     P  Pause"),
+               H * .955f, Ivory, .97f);
 }

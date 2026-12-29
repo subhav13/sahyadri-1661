@@ -81,7 +81,8 @@
       }
     },
     {
-      "alphaMode": "BLEND",
+      "alphaMode": "MASK",
+      "alphaCutoff": 0.38,
       "doubleSided": true,
       "name": "tree_small_02_leaves",
       "normalTexture": {

@@ -1,0 +1,76 @@
+{
+  "source_revision": "0cc1efb6ea347cc779b7eeca600ec4b626b79763",
+  "engine": {
+    "MajorVersion": 5,
+    "MinorVersion": 9,
+    "PatchVersion": 0,
+    "Changelist": 61469031,
+    "CompatibleChangelist": 0,
+    "IsLicenseeVersion": 0,
+    "IsPromotedBuild": 1,
+    "BranchName": "UE5"
+  },
+  "profile": "voyager-5.9.0-beta-nanite-off",
+  "nvidia_smi": [
+    "name, driver_version, memory.total [MiB]",
+    "NVIDIA RTX PRO 6000 Blackwell Server Edition, 620.70.10, 97887 MiB"
+  ],
+  "mode": "Unreal standalone -game, automated pilot, 112 opponents, audio mixed from events",
+  "files": {
+    "Source/Sahyadri.Target.cs": "dfb6577b635c40efca62bfbb8c617391202e172cc3647470f1286179ff8eebe9",
+    "Source/SahyadriEditor.Target.cs": "d6edf1123a710bc418a9be4b6348ea3046b8d003433a6eae319260aeac4e1c69",
+    "Source/Sahyadri/PassFight.cpp": "b79fd60d03f13023e994c7d1621fb0e9acfcfe7e56e3e34a75d8207620d9f429",
+    "Source/Sahyadri/PassFight.h": "2510bea518ee9ca85afe91e6aec779a240658f567fb29fe8a2d6459a9189b4fc",
+    "Source/Sahyadri/PassFoley.h": "0c69223cc0ffe8a81bd048d6015cb432908c5191672923d07b8965f42cd3cb4d",
+    "Source/Sahyadri/PassMode.h": "4cb07cccc573012409668b0869fa1f0389e7528fbde0a9cd0be9697c808c85ff",
+    "Source/Sahyadri/PassPilot.h": "d564fcfb2982cb77d0eda58ab1cd5f40fc28e5b362d64e45792f0a669daecc6d",
+    "Source/Sahyadri/PassRun.cpp": "30b3e08f405ca0d84b07deafe94590eccb49b34f3971509af2a900eb784a5250",
+    "Source/Sahyadri/PassRun.h": "2653ba378a10dc83aea2389c4c883ee741cb464c0e0af60f2d835faae59239b1",
+    "Source/Sahyadri/PassView.h": "18659d30a2a1b612507954160e2d3076323146ff3389361bfe41d9522046ec6c",
+    "Source/Sahyadri/Sahyadri.Build.cs": "8c6f26ced708e6c86c7c9be2f78a281e4fc4f4f4c3130b949231c0e724f4b67f",
+    "Source/Sahyadri/PassMode.cpp": "d829b05bded591e7960705b7028aef1454f7c678fb11ae885c900404862153f8",
+    "Config/DefaultEngine.ini": "e81de6a853466971004e74acb18e2348aee0192d7a177cb7608cdd66dce7b920",
+    "Config/DefaultGame.ini": "c4775c89c0e20c6dc1ecd53f0988aebaf196f4847ea76ed2e48f0a2d698b95ef",
+    "Config/DefaultInput.ini": "e1b7a60e4da1acca28b8540ed7b2746551df9ae1ddc0056eb45a0932ed82ea78",
+    "Content/Python/build_pass.py": "1e1a186f9a9ac9d7fdc8269231119f0be15c4bd9c095f78fc5dbecee707c639b",
+    "Content/Python/pass_cast.py": "a1d4e61323229b9f5b3d167443b7760857fbd064d953e6fc92a142c702b226fb",
+    "Content/Python/pass_layout.py": "b553199ed71004b9b40ff8a3a85a182a8fb8e0e2fdfcc10390a917a9b6fc3c03",
+    "Content/Python/pass_surface.py": "c0915a99089a96151922d654842ed5a2383a80c5fac1aa7836118a6e25476f3b",
+    "Content/Python/pass_dawn.py": "d7f3506c32323576dc080b66226d7724747be443eddad702ec5b335a64a06890"
+  },
+  "benchmark": {
+    "frames": 1652,
+    "average_fps": 55.03,
+    "wall_seconds": 30.018,
+    "median_ms": 18.097749999999998,
+    "p95_ms": 22.2447,
+    "worst_ms": 68.0616,
+    "frames_over_33ms": 4
+  },
+  "capture": {
+    "frames": 900,
+    "playback_fps": 30
+  },
+  "rhi": "Vulkan",
+  "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+  "simulation": {
+    "steps": 1800,
+    "ticks": 1628,
+    "health": 19,
+    "parries": 15,
+    "surrenders": 36
+  },
+  "audio": {
+    "source": "Offline mix of in-game samples from 60 Hz capture events",
+    "sample_rate": 48000,
+    "sample_frames": 1440000,
+    "peak_pcm": 16168,
+    "cues": {
+      "Tread": 239,
+      "Swing": 34,
+      "Ward": 51,
+      "Steel": 36
+    }
+  },
+  "video_sha256": "7b9b19909b6729633ece8d4d919f706c436746833b09bfe3895545547ce06321"
+}

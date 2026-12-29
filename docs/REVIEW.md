@@ -2,7 +2,9 @@
 
 The production method adapts [Movez's 3D studio article](https://x.com/0xMovez/article/2133949526553567667) to this project. Keep one clock for reproducible comparisons, assign each file a clear owner, start with the place and the human action, then render, inspect and correct. Check installed software directly. Version numbers and service claims in the article are outside this project's test evidence.
 
-## Evidence already provided
+See [the current native tests and new character captures](DAWN.md).
+
+## Baseline evidence
 
 | File | What it establishes |
 |---|---|

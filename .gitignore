@@ -22,3 +22,10 @@
 .DS_Store
 Thumbs.db
 /output/
+
+# Rebuilt by Godot/prepare.py and the native build.
+Godot/game/art/
+Godot/game/bin/
+Godot/game/.godot/
+Godot/game/*.uid
+Godot/game/**/*.import

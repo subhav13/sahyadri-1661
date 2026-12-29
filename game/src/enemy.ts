@@ -102,9 +102,14 @@ export function think(g: Battle, dt: number) {
     if (
       (g.tick + b.id) % 6 === 0 &&
       b.state === "idle" &&
-      !["scatter", "relocate", "recoil", "withdraw", "screen"].includes(
-        b.intent,
-      ) &&
+      ![
+        "scatter",
+        "relocate",
+        "recoil",
+        "withdraw",
+        "screen",
+        "support",
+      ].includes(b.intent) &&
       (b.kind >= 3 || gunner || g.time >= g.nextRush) &&
       d < (gunner ? 23 : 7) &&
       (gunner ? gun < 1 : melee < 4)

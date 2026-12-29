@@ -25,7 +25,7 @@ function paint(kind: string) {
   t.colorSpace = T.SRGBColorSpace;
   return t;
 }
-export function world(scene: T.Scene, g: Game, low = false) {
+export function world(scene: T.Scene, g: Game, low = false, mirror = false) {
   const sky = surface("spruit_sunrise");
   sky.mapping = T.EquirectangularReflectionMapping;
   if (!low) scene.environment = sky;
@@ -99,29 +99,43 @@ export function world(scene: T.Scene, g: Game, low = false) {
     shader.uniforms.track = { value: track };
     shader.fragmentShader =
       "uniform sampler2D sand,track,canopy;\n" +
-      shader.fragmentShader.replace(
-        "#include <map_fragment>",
-        `
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `
       #include <map_fragment>
       vec2 proj=vec2(worldP.x-.23*worldP.z,worldP.z*.46)*.125;
       float cover=texture2D(canopy,proj,2.8).a;
       cover+=texture2D(canopy,vec2(-proj.x+.35,proj.y*.74+.26),3.).a;
-      diffuseColor.rgb*=1.-.38*min(1.,cover);
+      float canopyShade=clamp(cover*.67,0.,1.);
       vec3 dirt=texture2D(sand,worldP.xz*.38).rgb;
       vec3 rut=texture2D(track,worldP.zx*.32).rgb;
-      float bands=abs(sin(worldP.x*.98+sin(worldP.z*.67)*.25+dirt.r));
+      float drainage=abs(worldP.z+44.+worldP.x*.18);
+      float damp=(1.-smoothstep(2.6,5.1,drainage+rut.r*2.+dirt.b));
+      float path=abs(worldP.x+.74*sin(worldP.z*.26)+.36*sin(worldP.z*.78)+1.1*(dirt.g-.19));
+      float bands=abs(path-1.22);
       float eroded=smoothstep(.08,.55,bands);
       diffuseColor.rgb=mix(rut*vec3(1.05,.81,.63), diffuseColor.rgb,.3+eroded*.66);
-      diffuseColor.rgb*=.70+.49*smoothstep(.02,.19,dirt.r);
+      float verge=smoothstep(2.3,5.8,path+rut.r);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.56,.76,.54),verge);
+      diffuseColor.rgb*=mix(vec3(1.08,.99,.89),vec3(.4,.53,.69),canopyShade);
+      diffuseColor.rgb*= (.69+.69*smoothstep(.02,.19,dirt.r))*(1.-.37*damp);
       diffuseColor.rgb*=.81+.4*smoothstep(.028,.2,texture2D(track,worldP.xz*.06).r);
     `,
-      );
+        )
+        .replace(
+          "#include <roughnessmap_fragment>",
+          `
+      #include <roughnessmap_fragment>
+      roughnessFactor=clamp(.84+.24*(dirt.g-.12)-damp*.52-.12*(1.-eroded),.21,.98);
+      `,
+        );
   };
   if (!low) {
     soil.normalMap = surface("TrailN", 5);
     soil.normalMap.colorSpace = T.NoColorSpace;
-    soil.normalMap.repeat.y = 72;
-    soil.normalScale.set(0.98, 0.98);
+    soil.normalMap.repeat.y = 81;
+    soil.normalScale.set(0.65, 0.65);
   }
   floor.map!.repeat.y = 64;
   function mesh(
@@ -155,8 +169,11 @@ export function world(scene: T.Scene, g: Game, low = false) {
     );
   road.geometry.computeVertexNormals();
   const riverRocks: number[][] = [];
-  const water = stream();
-  const pool = ground(35, 6, water.material, 0.062, 44);
+  const water = stream(mirror);
+  const pool = water.pool;
+  pool.position.set(0, 0.062, -44);
+  pool.rotation.x = -pi / 2;
+  scene.add(pool);
   pool.rotation.z = 0.18;
   for (let j = 0; j < 160; j++) {
     let x = sin(j * 12.56 + j) * 14;
@@ -271,7 +288,7 @@ export function world(scene: T.Scene, g: Game, low = false) {
     map: glow,
     color: 0x120e18,
     transparent: true,
-    opacity: 0.48,
+    opacity: low ? 0.47 : 0.37,
     depthWrite: false,
   });
   // Canopy shade follows the soil in world space, so it cannot slice through the trail.
@@ -335,7 +352,7 @@ export function world(scene: T.Scene, g: Game, low = false) {
     ridge.userData.horizon = true;
   }
   ledge.scale.set(3.1, 2.36, 2.8);
-  const shadeMesh = new T.InstancedMesh(new T.PlaneGeometry(), shade, 420),
+  const shadeMesh = new T.InstancedMesh(new T.PlaneGeometry(), shade, 840),
     o = new T.Object3D();
   shadeMesh.userData.live = true;
   shadeMesh.frustumCulled = false;
@@ -344,7 +361,7 @@ export function world(scene: T.Scene, g: Game, low = false) {
     new T.PlaneGeometry(),
     new T.MeshBasicMaterial({
       transparent: true,
-      opacity: 0.04,
+      opacity: 0.066,
       blending: T.AdditiveBlending,
       depthWrite: false,
       map: glow,
@@ -355,7 +372,17 @@ export function world(scene: T.Scene, g: Game, low = false) {
   );
   for (let j = 0; j < 105; j++) {
     let x = rand() * 34 - 17;
-    rays(x, 6, rand() * 198, rand() * 2 + 0.25, 22, 1, 0, 0, x * 0.038 - 0.38);
+    rays(
+      x,
+      6,
+      rand() * 198,
+      rand() * 2 + 0.25,
+      22,
+      1,
+      0,
+      0,
+      -0.34 + sin(j) * 0.055,
+    );
   }
   let flecks = new Float32Array(3000);
   for (let j = 0; j < flecks.length; j += 3) {
@@ -368,11 +395,11 @@ export function world(scene: T.Scene, g: Game, low = false) {
   const dust = new T.Points(
     geo,
     new T.PointsMaterial({
-      size: 0.049,
+      size: 0.029,
       color: 0xffca67,
       map: glow,
       transparent: true,
-      opacity: 0.89,
+      opacity: 0.56,
       depthWrite: false,
       blending: T.AdditiveBlending,
     }),
@@ -417,9 +444,15 @@ export function world(scene: T.Scene, g: Game, low = false) {
     for (let b of [g.h, ...g.units, ...g.allies]) {
       if ((b.hp <= 0 && b.t < 0) || Math.abs(b.z - g.h.z) > 31) continue;
       if (b.y > 0.2 && b !== g.h) continue;
-      o.position.set(b.x - 0.11, b.y + 0.075, -b.z + 0.36);
-      o.scale.set(1.55, 2.65, 1);
-      o.rotation.set(-pi / 2, 0.31, 0, "YXZ");
+      // Tight contact under the boots, with a softer sun projection on Low.
+      o.position.set(b.x, b.y + 0.078, -b.z);
+      o.scale.set(1.18, 0.85, 1);
+      o.rotation.set(-pi / 2, 0, 0, "YXZ");
+      o.updateMatrix();
+      shadeMesh.setMatrixAt(n++, o.matrix);
+      o.position.set(b.x - 0.23, b.y + 0.074, -b.z + 0.79);
+      o.scale.set(1.06, low ? 3.48 : 2.42, 1);
+      o.rotation.set(-pi / 2, -0.27, 0, "YXZ");
       o.updateMatrix();
       shadeMesh.setMatrixAt(n++, o.matrix);
     }

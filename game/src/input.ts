@@ -47,8 +47,16 @@ export class Input {
       if (down) this.block = !this.block;
     } else this.block = down;
   }
+  gamepadAllowed = true;
   poll(dt: number, playing: boolean) {
-    const p = navigator.getGamepads?.()[0];
+    if (!this.gamepadAllowed) return;
+    let p: Gamepad | null | undefined;
+    try {
+      p = navigator.getGamepads?.()[0];
+    } catch {
+      this.gamepadAllowed = false;
+      return;
+    }
     if (!p) {
       if (this.pad) {
         this.clear();

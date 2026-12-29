@@ -57,11 +57,11 @@ export class Lens {
       ao+=smoothstep(.028,.15,dz)*(1.-smoothstep(.16,.86,dz));
       halo+=texture2D(flare,st+dir*sizes*(r*3.6)).rgb;
     }
-    vec3 c=raw*(1.-ao*.076)+halo*.020;
+    vec3 c=raw*(1.-min(.32,ao*.055))+halo*.020;
     // Split warm highlights from blue-green shade, preserving neutral silk.
     float l=dot(c,vec3(.2126,.7152,.0722));
-    c*=mix(vec3(.83,.91,1.03),vec3(1.19,1.01,.82),smoothstep(.035,.52,l));
-    c=max(vec3(.001),c-.008);
+    c*=mix(vec3(.84,.95,1.09),vec3(1.13,1.01,.88),smoothstep(.035,.52,l));
+    c=max(vec3(.001),c-.003);
     c*=.8;
     c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),.0,1.);
     c=mix(vec3(dot(c,vec3(.23,.7,.07))),c,.91);
@@ -73,7 +73,8 @@ export class Lens {
   }`,
   });
   private quad = new T.Mesh(new T.PlaneGeometry(2, 2), this.grade);
-  constructor() {
+  constructor(samples = 4) {
+    this.raw.samples = samples;
     this.raw.depthTexture = this.uniforms.depthMap.value;
     this.scene.add(this.quad);
     this.quad.frustumCulled = false;

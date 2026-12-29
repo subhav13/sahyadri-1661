@@ -903,3 +903,138 @@ article * {
     }
   }
 }
+#arrival {
+  font:
+    500 clamp(0.88rem, 1.18vw, 1.1rem) Georgia,
+    serif;
+  letter-spacing: 0.1em;
+  max-width: 80%;
+  margin: 1.7rem auto;
+  text-shadow: 0 1px 4px #000;
+}
+#arrival progress,
+#arrival button {
+  display: block;
+  margin: 1rem auto;
+  accent-color: #e9bc7b;
+}
+#arrival progress {
+  width: 75%;
+  height: 4px;
+}
+#arrival button {
+  color: var(--gold);
+  border-bottom: 1px solid var(--hair);
+}
+#takeover {
+  position: absolute;
+  bottom: max(6vh, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  padding: 0.85rem 1.55rem;
+  background: linear-gradient(100deg, #2c1610ef, #541d10ec, #2c1610ef);
+  color: #ffeac5;
+  border: 1px solid #dfa86db3;
+  font:
+    500 1rem Georgia,
+    serif;
+  letter-spacing: 0.1em;
+  text-shadow: 0 1px 2px black;
+}
+#takeover kbd {
+  margin-left: 0.6em;
+  padding: 0.12em 0.4em;
+  border: 1px solid #f4cd8b80;
+  font:
+    0.82em Georgia,
+    serif;
+}
+@media (pointer: coarse) {
+  #takeover kbd {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  #takeover {
+    padding: 0.5rem 1rem;
+    font-size: 0.86rem;
+    bottom: 3.8vh;
+  }
+}
+@media (orientation: landscape) {
+  .date {
+    margin-bottom: 4.4vh;
+  }
+  .tools button {
+    font-size: clamp(0.78rem, 1.05vw, 1rem);
+  }
+  .tools {
+    margin-top: 2.2vh;
+  }
+  nav small {
+    font-size: 0.84em;
+  }
+}
+#renderer {
+  position: absolute;
+  right: 4vw;
+  bottom: 4vh;
+  font:
+    500 0.87rem Georgia,
+    serif;
+  letter-spacing: 0.08em;
+  border-bottom: 1px solid #f8df9b99;
+  padding: 0.55rem 0.25rem;
+  color: #ffedc8;
+  text-shadow: 1px 1px 5px black;
+}
+@media (max-height: 500px) {
+  #renderer {
+    bottom: 2vh;
+    font-size: 0.75rem;
+  }
+}
+@media (orientation: portrait) {
+  #renderer {
+    top: 4vh;
+    left: 5vw;
+    right: auto;
+    bottom: auto;
+  }
+}
+
+/* Amber melee warnings resolve to a bright core at the parry threshold.
+   Matchlocks have a round sight to distinguish them in peripheral vision. */
+.threat {
+  position: absolute;
+  width: clamp(9px, 1.18vh, 15px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: #431707bf;
+  box-shadow:
+    0 0 0 1px #28160c,
+    0 0 6px #000b;
+  color: #ffac54;
+}
+.threat::after,
+.threat::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid;
+  border-radius: inherit;
+}
+.threat::after {
+  opacity: 0.82;
+  transform: scale(var(--approach));
+  box-shadow: 0 0 1px 1px #451407;
+}
+.threat.gun {
+  border-radius: 50%;
+}
+.threat.imminent {
+  background: #fffbd3;
+  color: #ff823e;
+  box-shadow: 0 0 7px 2px #ff973ecc;
+}
