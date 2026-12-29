@@ -1,4 +1,4 @@
-"""Run FirstLight in a clean UE 5.5 standalone game on a private NVIDIA host."""
+"""Run FirstLight in a clean standalone UE game on a private NVIDIA host."""
 import argparse
 import csv
 import hashlib
@@ -131,9 +131,33 @@ def encode(raw, movie, audio):
     return digest.hexdigest()
 
 
-def run(ue, out, plan):
+def check_engine(version, voyager):
+    expected = (5, 9, 0) if voyager else (5, 5)
+    actual = tuple(version.get(k) for k in ('MajorVersion', 'MinorVersion', 'PatchVersion'))
+    require(actual[:len(expected)] == expected, 'Expected UE ' + '.'.join(map(str, expected)))
+
+
+def prepare_voyager(project):
+    """Apply beta compatibility settings only to the isolated build copy."""
+    descriptor = project / 'Sahyadri.uproject'
+    config = json.loads(descriptor.read_text())
+    require(config['EngineAssociation'] == '5.5', 'Unexpected source project version')
+    config['EngineAssociation'] = '5.9'
+    descriptor.write_text(json.dumps(config, indent=2) + '\n')
+    for name in ('Sahyadri', 'SahyadriEditor'):
+        target = project / 'Source' / (name + '.Target.cs')
+        source = target.read_text()
+        require(source.count('BuildSettingsVersion.V5;') == 1, 'Check target settings for ' + name)
+        target.write_text(source.replace('BuildSettingsVersion.V5;', 'BuildSettingsVersion.Latest;'))
+    # The provider currently disables Nanite for its packaged Linux games
+    # after GPU hangs. Use fallback geometry for the first editor run too.
+    with (project / 'Config/DefaultEngine.ini').open('a') as ini:
+        ini.write('\n[SystemSettings]\nr.Nanite=0\n')
+
+
+def run(ue, out, plan, voyager=False):
     version = json.loads((ue / 'Engine/Build/Build.version').read_text(encoding='utf-8-sig'))
-    require((version['MajorVersion'], version['MinorVersion']) == (5, 5), 'Use the project engine UE 5.5')
+    check_engine(version, voyager)
     for name, args in plan:
         require(Path(args[0]).is_file(), f'Missing {name} executable {args[0]}')
     for utility in ['ffmpeg', 'ffprobe', 'nvidia-smi', 'git']:
@@ -153,7 +177,10 @@ def run(ue, out, plan):
     for path in tracked:
         (out / path).parent.mkdir(exist_ok=True, parents=True)
         shutil.copy2(ROOT / path, out / path)
+    if voyager:
+        prepare_voyager(out / 'Unreal')
     info = {'revision': revision, 'engine': version, 'nvidia_smi': gpu.splitlines(),
+            'profile': 'voyager-5.9.0-beta-nanite-off' if voyager else 'native-5.5',
             'mode': 'UE standalone game (-game), automated player, 112 opponents, audio device disabled',
             'elapsed_seconds': {}}
     evidence = {}
@@ -189,18 +216,23 @@ def run(ue, out, plan):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--ue', required=True, type=Path, help='UE_5.5 directory containing Engine')
+    parser.add_argument('--ue', required=True, type=Path, help='UE root containing Engine')
     parser.add_argument('--out', required=True, type=Path, help='New private working folder')
     parser.add_argument('--dry-run', action='store_true', help='Print commands only, without checking hardware')
+    parser.add_argument('--voyager-beta', action='store_true',
+                        help='Try UE 5.9.0 on Linux in the disposable project copy only')
     args = parser.parse_args()
+    require(not args.voyager_beta or sys.platform == 'linux', 'Voyager beta requires Linux')
     ue, out = args.ue.resolve(), args.out.resolve()
     plan = list(commands(ue, out, os.name == 'nt'))
     if args.dry_run:
+        if args.voyager_beta:
+            print('Linux UE 5.9.0 beta, latest target settings, Nanite off in the build copy')
         for name, argv in plan:
             print(name, json.dumps(argv))
         return
     require(os.name == 'nt' or sys.platform == 'linux', 'Requires Win64 or Linux')
-    run(ue, out, plan)
+    run(ue, out, plan, args.voyager_beta)
 
 
 if __name__ == '__main__':

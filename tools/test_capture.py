@@ -11,6 +11,28 @@ FOLEY = 'step,sound,db,pitch\n1,0,-4,1.05\n61,1,-12,.95\n180,2,-3,.9\n180,3,-6,1
 
 
 class CaptureTests(unittest.TestCase):
+    def test_voyager_is_opt_in(self):
+        native = dict(MajorVersion=5, MinorVersion=5, PatchVersion=4)
+        beta = dict(MajorVersion=5, MinorVersion=9, PatchVersion=0)
+        cap.check_engine(native, False)
+        cap.check_engine(beta, True)
+        for engine, profile in [(native, True), (beta, False), (dict(beta, PatchVersion=1), True)]:
+            with self.assertRaises(ValueError):
+                cap.check_engine(engine, profile)
+        with tempfile.TemporaryDirectory() as d:
+            target = Path(d) / 'Unreal'
+            for path in ('Sahyadri.uproject', 'Config/DefaultEngine.ini', 'Source/Sahyadri.Target.cs',
+                         'Source/SahyadriEditor.Target.cs'):
+                (target / path).parent.mkdir(exist_ok=True, parents=True)
+                shutil.copy2(cap.ROOT / 'Unreal' / path, target / path)
+            cap.prepare_voyager(target)
+            self.assertIn('"5.9"', (target / 'Sahyadri.uproject').read_text())
+            self.assertIn('r.Nanite=0', (target / 'Config/DefaultEngine.ini').read_text())
+            self.assertIn('BuildSettingsVersion.Latest', (target / 'Source/SahyadriEditor.Target.cs').read_text())
+            self.assertIn('"5.5"', (cap.ROOT / 'Unreal/Sahyadri.uproject').read_text())
+            with self.assertRaises(ValueError):
+                cap.prepare_voyager(target)
+
     def test_launch_commands(self):
         for windows, driver in [(True, '-d3d12'), (False, '-vulkan')]:
             commands = dict(cap.commands(Path('Engine Location'), Path('Run 1'), windows))

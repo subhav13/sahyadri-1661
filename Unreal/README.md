@@ -47,3 +47,22 @@ The runner builds the Development Editor target, imports the map with editor Pyt
 * `evidence.json` contains the revision, engine, adapter, driver, benchmark timings, encounter results and video digest. Check the frame traces and `foley.csv` and view the clip before accepting the run. Raw frames occupy about 7.5 GB. Keep the scratch directory and logs private.
 
 The checks reject mismatched encounter outcomes, missing animations, ground contact failures, sampled blank or static frames, missing frames and unsupported renderers. Inspect faces, foot contact, camera occlusion, shadows, attack timing, clipping and texture quality in motion. This runner and the UE game module still require a first engine build. Cooking and packaged-build profiling are separate checks.
+
+### Experimental Voyager Linux run
+
+Voyager [lists UE 5.9.0 beta](https://docs.voyager.so/api/machines/images) with Vulkan, Clang and a private editor view. Its editor stream is for development and review. Keep the public browser game on its existing host. The native encounter is independent of the WebGL campaign.
+
+This is an **untested engine migration**. The default capture profile still requires UE 5.5. The optional Linux profile checks for 5.9.0 and patches only a disposable project copy. It uses the installed engine's latest target defaults and sets `r.Nanite=0` to match the provider's initial compatibility recommendation. Inspect rock and tree detail, legacy FBX import, Python editor APIs and all four characters' motion before basing future work on the copy.
+
+1. Before starting a machine, check workspace eligibility, the current `unreal` preset rate, available credits, image availability and Epic's license. The project scripts do not create an account, accept terms, rent a machine or change billing. Use a single GPU and a [hard machine budget](https://docs.voyager.so/api/machines/budgets) without a higher ceiling. A resume starts a fresh budget.
+2. On an existing machine with the `unreal@5.9.0-11` image, use an unprivileged editor account. Stage a clean checkout with the tracked `Unreal/` and `tools/` directories and Git metadata. Confirm `UE_ROOT` points to the directory containing Engine. Check at least 30 GiB free, a working NVIDIA driver, Python 3.10+, GNU timeout and FFmpeg with libx264, AAC and ffprobe.
+3. Run the following from the repository root. The first command only prints the plan. The second runs the builder, level importer, gameplay benchmark and capture with a three-hour process timeout. A process timeout does not release a machine.
+
+```sh
+python3 tools/capture_pass.py --ue "$UE_ROOT" --voyager-beta --out /project/FirstLight-01 --dry-run
+tools/voyager_pass.sh /project/FirstLight-01
+```
+
+4. Copy out `FirstLight.mp4`, `evidence.json`, the CSVs and logs, or the failure logs if a stage fails. Keep the 7.46 GB raw capture on the temporary machine. Release the machine and check its final cost. Use `--no-resume` for file pulls from a paused machine.
+
+A successful result requires hardware RHI identification and matching benchmark and capture outcomes. Local script tests cannot establish engine compatibility or real frame rate.
